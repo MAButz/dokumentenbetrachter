@@ -10,5 +10,5 @@
         Icon="/Assets/app.ico"
         Width="1000" Height="800"
         Title="{Binding Title}">
-        <views:MainView />
+        <views:MainView x:Name="Main" />
 </Window>

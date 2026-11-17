@@ -50,28 +50,79 @@ public partial class MainView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_subscribedViewModel is not null) _subscribedViewModel.ContentChanged -= OnContentChanged;
-        _subscribedViewModel = ViewModel;
-        if (_subscribedViewModel is not null) _subscribedViewModel.ContentChanged += OnContentChanged;
+        Subscribe(ViewModel);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         // The view model outlives the view (Android re-creates views); do not keep the view alive through it.
-        if (_subscribedViewModel is not null) _subscribedViewModel.ContentChanged -= OnContentChanged;
-        _subscribedViewModel = null;
+        Subscribe(null);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (_subscribedViewModel is null && ViewModel is { } viewModel)
+        Subscribe(ViewModel);
+    }
+
+    /// <summary>Connects this view to a view model (or disconnects it, with null).</summary>
+    private void Subscribe(MainViewModel? viewModel)
+    {
+        if (ReferenceEquals(viewModel, _subscribedViewModel)) return;
+        if (_subscribedViewModel is { } previous)
         {
-            _subscribedViewModel = viewModel;
+            previous.ContentChanged -= OnContentChanged;
+            if (previous.LoseChangesConfirmation == ConfirmLoseChangesAsync) previous.LoseChangesConfirmation = null;
+        }
+        _subscribedViewModel = viewModel;
+        if (viewModel is not null)
+        {
             viewModel.ContentChanged += OnContentChanged;
+            viewModel.LoseChangesConfirmation = ConfirmLoseChangesAsync;
         }
     }
+
+    // ------------------------------------------------------------ unsaved changes
+
+    private TaskCompletionSource<string>? _unsavedChoice;
+
+    /// <summary>
+    /// Call before anything that would drop the current document. If form fields were filled
+    /// in and not saved, asks what to do. Returns true if it is fine to go ahead.
+    /// </summary>
+    public async Task<bool> ConfirmLoseChangesAsync()
+    {
+        await CloseFieldEditorAsync(commit: true); // a field still being typed in counts, too
+        if (ViewModel is not { HasUnsavedChanges: true } viewModel) return true;
+        if (_unsavedChoice is not null) return false; // already asking
+
+        _unsavedChoice = new TaskCompletionSource<string>();
+        UnsavedPrompt.IsVisible = true;
+        string choice;
+        try
+        {
+            choice = await _unsavedChoice.Task;
+        }
+        finally
+        {
+            UnsavedPrompt.IsVisible = false;
+            _unsavedChoice = null;
+        }
+
+        if (choice == "discard") return true;
+        if (choice != "save") return false;
+
+        // Go ahead only if the save really happened (the file dialog can be cancelled, writing can fail).
+        await PickAndSaveAsync();
+        return !viewModel.HasUnsavedChanges;
+    }
+
+    private void OnUnsavedSaveClick(object? sender, RoutedEventArgs e) => _unsavedChoice?.TrySetResult("save");
+
+    private void OnUnsavedDiscardClick(object? sender, RoutedEventArgs e) => _unsavedChoice?.TrySetResult("discard");
+
+    private void OnUnsavedCancelClick(object? sender, RoutedEventArgs e) => _unsavedChoice?.TrySetResult("cancel");
 
     private void OnContentChanged(object? sender, EventArgs e) => View.InvalidateContent();
 
@@ -117,15 +168,15 @@ public partial class MainView : UserControl
 
     private async Task CloseDocumentAsync()
     {
-        await CloseFieldEditorAsync(commit: false);
-        ViewModel?.CloseDocumentCommand.Execute(null);
+        if (await ConfirmLoseChangesAsync()) ViewModel?.CloseDocumentCommand.Execute(null);
     }
 
-    private void OnExitClick(object? sender, RoutedEventArgs e)
+    private async void OnExitClick(object? sender, RoutedEventArgs e)
     {
-        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.Shutdown();
-        else
+        // On the desktop, closing the window ends the app; the window itself asks about unsaved changes.
+        if (TopLevel.GetTopLevel(this) is Window window)
+            window.Close();
+        else if (await ConfirmLoseChangesAsync())
             App.Platform?.Exit();
     }
 
@@ -308,7 +359,9 @@ public partial class MainView : UserControl
         var plain = e.KeyModifiers == KeyModifiers.None;
         e.Handled = true;
 
-        if (plain && e.Key == Key.Escape && viewModel.IsAboutOpen)
+        if (plain && e.Key == Key.Escape && _unsavedChoice is not null)
+            _unsavedChoice.TrySetResult("cancel");
+        else if (plain && e.Key == Key.Escape && viewModel.IsAboutOpen)
             viewModel.IsAboutOpen = false;
         else if (control && e.Key == Key.O)
             await PickAndOpenAsync();

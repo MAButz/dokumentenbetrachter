@@ -131,6 +131,8 @@ public partial class MainViewModel : ViewModelBase
     public async Task OpenAsync(Func<Task<Stream>> openStream, string name)
     {
         if (IsBusy) return;
+        // Opening replaces the current document; let the user rescue unsaved form input first.
+        if (HasUnsavedChanges && LoseChangesConfirmation is { } confirm && !await confirm()) return;
         IsBusy = true;
         ErrorMessage = null;
         try
@@ -204,6 +206,12 @@ public partial class MainViewModel : ViewModelBase
     }
 
     // --------------------------------------------- forms, saving, printing, sharing
+
+    /// <summary>
+    /// Set by the view: asks the user what to do with unsaved form input and returns
+    /// true if the current document may be dropped.
+    /// </summary>
+    public Func<Task<bool>>? LoseChangesConfirmation { get; set; }
 
     /// <summary>Raised after a form field changed; views must render the pages again.</summary>
     public event EventHandler? ContentChanged;

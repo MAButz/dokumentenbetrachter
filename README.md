@@ -1,4 +1,4 @@
-﻿# Dokumentenbetrachter
+# Dokumentenbetrachter
 
 Ein schlanker PDF-Betrachter für **Windows** und **Android**, gebaut mit .NET 10 und
 [Avalonia UI](https://avaloniaui.net/).
@@ -81,7 +81,6 @@ Weitere Dateiformate lassen sich als Backend über `IDocument` und `DocumentFact
 ## Bekannte Grenzen
 
 - Nur PDF; keine Anmerkungen, keine Doppelseitenansicht
-- Keine Warnung beim Schließen mit ungespeicherten Formulareingaben (ein „●“ im Fenstertitel zeigt sie an)
 - Windows druckt Seiten als Bild mit höchstens 300 dpi
 - Text markieren setzt eine Textebene im PDF voraus (gescannte Seiten ohne OCR haben keine)
 
