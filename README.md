@@ -26,6 +26,7 @@ Formate als eigenes Backend ergänzt werden können.
 - Drucken (Windows: eigener Dialog mit Seitenvorschau; Android: System-Druckdienst)
 - Teilen (Windows-Teilen-Dialog bzw. Android-Share-Sheet)
 - Passwortgeschützte PDFs, „Öffnen mit“ aus anderen Apps
+- Eigenschaften des Dokuments: Metadaten, PDF-Version, Seitengröße, Sicherheit, verwendete Schriftarten
 - Helles und dunkles Design nach Systemeinstellung
 
 ## Installieren

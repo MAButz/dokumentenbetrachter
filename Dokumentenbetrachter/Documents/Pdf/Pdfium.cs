@@ -82,6 +82,49 @@ internal static unsafe partial class Pdfium
     [LibraryImport(Lib)]
     public static partial int FPDF_DeviceToPage(nint page, int startX, int startY, int sizeX, int sizeY, int rotate, int deviceX, int deviceY, double* pageX, double* pageY);
 
+    // --- Document properties and fonts (fpdfview.h, fpdf_ext.h, fpdf_edit.h) ---
+
+    public const int PageObjectText = 1;
+    public const int PageObjectForm = 5;
+
+    /// <summary>Writes e.g. 14 for PDF 1.4.</summary>
+    [LibraryImport(Lib)]
+    public static partial int FPDF_GetFileVersion(nint document, int* version);
+
+    /// <summary>The permission bits of the encryption dictionary; all set for an unprotected file.</summary>
+    [LibraryImport(Lib)]
+    public static partial CULong FPDF_GetDocPermissions(nint document);
+
+    /// <summary>-1 if the document is not encrypted.</summary>
+    [LibraryImport(Lib)]
+    public static partial int FPDF_GetSecurityHandlerRevision(nint document);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFPage_CountObjects(nint page);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFPage_GetObject(nint page, int index);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFPageObj_GetType(nint pageObject);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFFormObj_CountObjects(nint formObject);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFFormObj_GetObject(nint formObject, CULong index);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFTextObj_GetFont(nint textObject);
+
+    /// <summary>UTF-8; returns the length including the terminator.</summary>
+    [LibraryImport(Lib)]
+    public static partial nuint FPDFFont_GetBaseFontName(nint font, byte* buffer, nuint length);
+
+    /// <summary>1 embedded, 0 not embedded, -1 on error.</summary>
+    [LibraryImport(Lib)]
+    public static partial int FPDFFont_GetIsEmbedded(nint font);
+
     // --- Forms (fpdf_formfill.h, fpdf_annot.h) ---
 
     public const int AnnotWidget = 20;

@@ -38,6 +38,15 @@ public interface IDocument : IDisposable
 
     DocumentLink? GetLinkAt(int pageIndex, Point normalizedPoint);
 
+    /// <summary>Metadata and technical facts about the file. Quick.</summary>
+    DocumentProperties GetProperties();
+
+    /// <summary>
+    /// The fonts the document uses. This walks through every page and can take a while
+    /// for long documents; cancel it when the result is no longer wanted.
+    /// </summary>
+    IReadOnlyList<FontInfo> GetFonts(System.Threading.CancellationToken cancellation);
+
     /// <summary>Where the links of a page are, for showing that they can be clicked.</summary>
     IReadOnlyList<Rect> GetLinkAreas(int pageIndex);
 
@@ -74,6 +83,26 @@ public interface IDocument : IDisposable
     /// </summary>
     void Save(Stream target, bool removeSecurity = false);
 }
+
+/// <summary>What a document says about itself; anything it does not state is null.</summary>
+public sealed record DocumentProperties(
+    string? Title,
+    string? Author,
+    string? Subject,
+    string? Keywords,
+    string? Creator,
+    string? Producer,
+    DateTimeOffset? Created,
+    DateTimeOffset? Modified,
+    string Format,
+    long FileSize,
+    bool IsEncrypted,
+    bool MayPrint,
+    bool MayCopy,
+    bool MayModify);
+
+/// <summary>A font used in a document. A subset font contains only the characters the document needs.</summary>
+public sealed record FontInfo(string Name, bool IsEmbedded, bool IsSubset);
 
 public enum FormFieldKind
 {

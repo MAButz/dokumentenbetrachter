@@ -143,6 +143,7 @@
                                 <MenuItem Header="Nach links drehen" IsEnabled="{Binding HasDocument}" Command="{Binding RotateLeftCommand}" />
                                 <MenuItem Header="Nach rechts drehen" IsEnabled="{Binding HasDocument}" Command="{Binding RotateRightCommand}" />
                                 <MenuItem Header="-" />
+                                <MenuItem Header="Eigenschaften …" IsEnabled="{Binding HasDocument}" Command="{Binding ShowPropertiesCommand}" />
                                 <MenuItem Header="Als Standard-App …" Command="{Binding ShowPdfDefaultCommand}" IsVisible="{Binding CanManagePdfDefault}" />
                                 <MenuItem Header="Info" Command="{Binding ShowAboutCommand}" />
                                 <MenuItem Header="Beenden" Click="OnExitClick" />
@@ -302,6 +303,47 @@
                                     HorizontalAlignment="Center" Margin="0,14,0,0"
                                     Command="{Binding CloseAboutCommand}" />
                         </StackPanel>
+                    </Border>
+                </Border>
+
+                <!-- Document properties -->
+                <Border Background="#80000000" IsVisible="{Binding IsPropertiesOpen}">
+                    <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,24" Padding="24,24,8,16"
+                            MaxWidth="560">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                            <TextBlock Text="Eigenschaften" FontSize="17" FontWeight="SemiBold" Margin="0,0,16,12" />
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="0,0,16,0" Spacing="4">
+                                    <ItemsControl ItemsSource="{Binding PropertyRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:PropertyRow">
+                                                <Grid ColumnDefinitions="118,*" Margin="0,3">
+                                                    <TextBlock Classes="subtle" Text="{Binding Label}" />
+                                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock Text="Schriftarten" FontWeight="SemiBold" Margin="0,16,0,4" />
+                                    <TextBlock Classes="subtle" Text="{Binding FontsStatus}" TextWrapping="Wrap"
+                                               IsVisible="{Binding FontsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <ItemsControl ItemsSource="{Binding FontRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:PropertyRow">
+                                                <StackPanel Margin="0,3">
+                                                    <SelectableTextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                                    <TextBlock Classes="subtle" FontSize="12" Text="{Binding Value}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                            <Button Grid.Row="2" Content="Schließen" Classes="accent" CornerRadius="10" Padding="22,8"
+                                    HorizontalAlignment="Right" Margin="0,14,16,0"
+                                    Command="{Binding ClosePropertiesCommand}" />
+                        </Grid>
                     </Border>
                 </Border>
 

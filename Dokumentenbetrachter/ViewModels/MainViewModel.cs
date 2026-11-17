@@ -12,6 +12,9 @@ using Dokumentenbetrachter.Documents;
 
 namespace Dokumentenbetrachter.ViewModels;
 
+/// <summary>One line of the properties page: a name and its value.</summary>
+public sealed record PropertyRow(string Label, string Value);
+
 public partial class MainViewModel : ViewModelBase
 {
     private const string AppName = "Dokumentenbetrachter";
@@ -112,6 +115,120 @@ public partial class MainViewModel : ViewModelBase
 
     public string RuntimeInfo { get; } =
         $"{System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} · {System.Runtime.InteropServices.RuntimeInformation.OSDescription}";
+
+    // --------------------------------------------------------- document properties
+
+    private CancellationTokenSource? _fontsCancellation;
+
+    [ObservableProperty]
+    public partial bool IsPropertiesOpen { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PropertyRow> PropertyRows { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PropertyRow> FontRows { get; set; } = [];
+
+    /// <summary>Shown in place of the font list while it is being collected, or if there is none.</summary>
+    [ObservableProperty]
+    public partial string FontsStatus { get; set; } = "";
+
+    [RelayCommand]
+    private async Task ShowProperties()
+    {
+        if (Document is not { } document) return;
+
+        DocumentProperties properties;
+        try
+        {
+            properties = await Task.Run(document.GetProperties);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Die Eigenschaften konnten nicht gelesen werden: {ex.Message}";
+            return;
+        }
+
+        var rows = new List<PropertyRow>();
+        void Add(string label, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) rows.Add(new PropertyRow(label, value));
+        }
+        static string? Date(DateTimeOffset? date) => date is { } d ? $"{d.LocalDateTime:dd.MM.yyyy HH:mm}" : null;
+        static string YesNo(bool allowed) => allowed ? "erlaubt" : "nicht erlaubt";
+
+        Add("Datei", _documentName);
+        Add("Titel", properties.Title);
+        Add("Verfasser", properties.Author);
+        Add("Thema", properties.Subject);
+        Add("Stichwörter", properties.Keywords);
+        Add("Erstellt mit", properties.Creator);
+        Add("PDF-Erzeuger", properties.Producer);
+        Add("Erstellt am", Date(properties.Created));
+        Add("Geändert am", Date(properties.Modified));
+        Add("Format", properties.Format);
+        Add("Seiten", document.PageCount.ToString());
+        if (document.PageCount > 0) Add("Seitengröße", DescribePageSize(document.GetPageSize(0)));
+        Add("Dateigröße", DescribeFileSize(properties.FileSize));
+        Add("Sicherheit", properties.IsEncrypted
+            ? $"Verschlüsselt – Drucken {YesNo(properties.MayPrint)}, Kopieren {YesNo(properties.MayCopy)}, Ändern {YesNo(properties.MayModify)}"
+            : "Nicht verschlüsselt");
+
+        PropertyRows = rows;
+        FontRows = [];
+        FontsStatus = "Schriftarten werden ermittelt …";
+        IsPropertiesOpen = true;
+
+        // The fonts take a walk through all pages; fill them in when they are ready.
+        _fontsCancellation?.Cancel();
+        var cancellation = _fontsCancellation = new CancellationTokenSource();
+        try
+        {
+            var fonts = await Task.Run(() => document.GetFonts(cancellation.Token), cancellation.Token);
+            if (cancellation.IsCancellationRequested) return;
+            FontRows = fonts.Select(font => new PropertyRow(font.Name,
+                !font.IsEmbedded ? "nicht eingebettet" : font.IsSubset ? "eingebettet (Teilmenge)" : "eingebettet")).ToList();
+            FontsStatus = fonts.Count == 0 ? "Das Dokument verwendet keine Schriftarten." : "";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            FontsStatus = "Die Schriftarten konnten nicht ermittelt werden.";
+        }
+    }
+
+    [RelayCommand]
+    private void CloseProperties()
+    {
+        _fontsCancellation?.Cancel();
+        _fontsCancellation = null;
+        IsPropertiesOpen = false;
+    }
+
+    /// <summary>E.g. "210 × 297 mm (A4, Hochformat)" for a size in points.</summary>
+    private static string DescribePageSize(Avalonia.Size points)
+    {
+        double width = points.Width * 25.4 / 72, height = points.Height * 25.4 / 72;
+        double shortSide = Math.Min(width, height), longSide = Math.Max(width, height);
+
+        (string Name, double Short, double Long)[] formats =
+        [
+            ("A3", 297, 420), ("A4", 210, 297), ("A5", 148, 210), ("A6", 105, 148),
+            ("Letter", 215.9, 279.4), ("Legal", 215.9, 355.6),
+        ];
+        var name = formats.FirstOrDefault(f => Math.Abs(f.Short - shortSide) < 2 && Math.Abs(f.Long - longSide) < 2).Name;
+        var orientation = width > height ? "Querformat" : "Hochformat";
+        return $"{width:0} × {height:0} mm ({(name is null ? orientation : $"{name}, {orientation}")})";
+    }
+
+    private static string DescribeFileSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} Byte",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+        _ => $"{bytes / (1024.0 * 1024.0):0.#} MB",
+    };
 
     // ------------------------------------------------------------ default app for PDF
 
@@ -407,6 +524,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (Document is not { } document) return;
 
+        CloseProperties();
         CancelSearch();
         IsFindOpen = false;
         SearchText = "";

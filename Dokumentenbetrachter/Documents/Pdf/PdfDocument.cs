@@ -271,6 +271,139 @@ internal sealed unsafe class PdfDocument : IDocument
         return items;
     }
 
+    // --------------------------------------------------------------- properties
+
+    public DocumentProperties GetProperties()
+    {
+        lock (Pdfium.Lock)
+        {
+            ObjectDisposedException.ThrowIf(_document == 0, this);
+            var document = _document;
+            string? Meta(string tag)
+            {
+                var value = ReadWide((buffer, length) => Pdfium.FPDF_GetMetaText(document, tag, buffer, length)).Trim();
+                return value.Length > 0 ? value : null;
+            }
+
+            int version;
+            var format = Pdfium.FPDF_GetFileVersion(document, &version) != 0 && version > 0
+                ? $"PDF {version / 10}.{version % 10}"
+                : "PDF";
+
+            // Permission bits as numbered in the PDF specification: 3 = print, 4 = modify, 5 = copy.
+            var encrypted = Pdfium.FPDF_GetSecurityHandlerRevision(document) >= 0;
+            var permissions = (uint)Pdfium.FPDF_GetDocPermissions(document).Value;
+            bool Allowed(int bit) => !encrypted || (permissions & (1u << (bit - 1))) != 0;
+
+            return new DocumentProperties(
+                Meta("Title"), Meta("Author"), Meta("Subject"), Meta("Keywords"), Meta("Creator"), Meta("Producer"),
+                ParsePdfDate(Meta("CreationDate")), ParsePdfDate(Meta("ModDate")),
+                format, (long)_data.Length, encrypted, Allowed(3), Allowed(5), Allowed(4));
+        }
+    }
+
+    /// <summary>Parses a PDF date such as "D:20240131120000+01'00'"; anything after the year may be missing.</summary>
+    internal static DateTimeOffset? ParsePdfDate(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var s = text.Trim();
+        if (s.StartsWith("D:", StringComparison.Ordinal)) s = s[2..];
+
+        var position = 0;
+        int Number(int digits, int fallback)
+        {
+            if (position + digits > s.Length || !int.TryParse(s.AsSpan(position, digits), out var value)) return fallback;
+            position += digits;
+            return value;
+        }
+
+        var year = Number(4, -1);
+        if (year < 1) return null;
+        int month = Number(2, 1), day = Number(2, 1), hour = Number(2, 0), minute = Number(2, 0), second = Number(2, 0);
+
+        var offset = TimeSpan.Zero;
+        if (position < s.Length && s[position] is '+' or '-')
+        {
+            var sign = s[position++] == '-' ? -1 : 1;
+            var offsetHours = Number(2, 0);
+            if (position < s.Length && s[position] == '\'') position++;
+            offset = new TimeSpan(offsetHours, Number(2, 0), 0) * sign;
+        }
+
+        try
+        {
+            return new DateTimeOffset(year, month, day, hour, minute, second, offset);
+        }
+        catch (ArgumentException)
+        {
+            return null; // out-of-range parts in a broken file
+        }
+    }
+
+    public IReadOnlyList<FontInfo> GetFonts(System.Threading.CancellationToken cancellation)
+    {
+        // PDFium has no "list the fonts" call; the fonts are those of the text objects on the pages.
+        var fonts = new Dictionary<(string Name, bool Embedded), FontInfo>();
+        var buffer = new byte[512];
+
+        void Collect(nint container, bool isForm, int depth)
+        {
+            var count = isForm ? Pdfium.FPDFFormObj_CountObjects(container) : Pdfium.FPDFPage_CountObjects(container);
+            for (var i = 0; i < count; i++)
+            {
+                var item = isForm
+                    ? Pdfium.FPDFFormObj_GetObject(container, new CULong((uint)i))
+                    : Pdfium.FPDFPage_GetObject(container, i);
+                if (item == 0) continue;
+
+                switch (Pdfium.FPDFPageObj_GetType(item))
+                {
+                    case Pdfium.PageObjectForm when depth < 8: // content nested in a form XObject
+                        Collect(item, true, depth + 1);
+                        break;
+                    case Pdfium.PageObjectText:
+                        var font = Pdfium.FPDFTextObj_GetFont(item);
+                        if (font == 0) break;
+                        int length;
+                        fixed (byte* p = buffer)
+                            length = (int)Pdfium.FPDFFont_GetBaseFontName(font, p, (nuint)buffer.Length);
+                        if (length <= 1 || length > buffer.Length) break;
+
+                        var name = Encoding.UTF8.GetString(buffer, 0, length - 1);
+                        var embedded = Pdfium.FPDFFont_GetIsEmbedded(font) == 1;
+                        // A subset font is tagged with six capitals and a plus sign, e.g. "ABCDEF+Arial".
+                        var subset = name.Length > 7 && name[6] == '+' && name.AsSpan(0, 6).IndexOfAnyExceptInRange('A', 'Z') < 0;
+                        fonts.TryAdd((name, embedded), new FontInfo(subset ? name[7..] : name, embedded, subset));
+                        break;
+                }
+            }
+        }
+
+        for (var pageIndex = 0; pageIndex < PageCount; pageIndex++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            // One lock per page, so that rendering stays responsive while a long document is scanned.
+            lock (Pdfium.Lock)
+            {
+                if (_document == 0) break;
+                var page = Pdfium.FPDF_LoadPage(_document, pageIndex);
+                if (page == 0) continue;
+                try
+                {
+                    Collect(page, false, 0);
+                }
+                finally
+                {
+                    Pdfium.FPDF_ClosePage(page);
+                }
+            }
+        }
+
+        var result = new List<FontInfo>(fonts.Values);
+        result.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+        return result;
+    }
+
     // ----------------------------------------------------------- text selection
 
     // Selecting text asks for the same page over and over (every mouse move), so the

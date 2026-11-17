@@ -386,6 +386,10 @@ public partial class MainView : UserControl
 
         if (plain && e.Key == Key.Escape && _unsavedChoice is not null)
             _unsavedChoice.TrySetResult("cancel");
+        else if (plain && e.Key == Key.Escape && viewModel.IsPropertiesOpen)
+            viewModel.ClosePropertiesCommand.Execute(null);
+        else if (plain && e.Key == Key.Escape && viewModel.IsPdfDefaultOpen)
+            viewModel.IsPdfDefaultOpen = false;
         else if (plain && e.Key == Key.Escape && viewModel.IsAboutOpen)
             viewModel.IsAboutOpen = false;
         else if (control && e.Key == Key.O)
