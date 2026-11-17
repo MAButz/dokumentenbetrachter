@@ -199,8 +199,7 @@
                                 <DataTemplate x:DataType="vm:PageThumbnail">
                                     <StackPanel Spacing="6" HorizontalAlignment="Center">
                                         <Border Width="{Binding Width}" Height="{Binding Height}"
-                                                Background="White" CornerRadius="3" ClipToBounds="True"
-                                                BoxShadow="0 1 5 0 #40000000">
+                                                Background="White" BoxShadow="0 1 5 0 #40000000">
                                             <Image Source="{Binding Image}" Stretch="Fill" />
                                         </Border>
                                         <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" FontSize="12" />

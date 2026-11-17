@@ -274,7 +274,12 @@ public sealed partial class DocumentView : Control, ILogicalScrollable
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (finalSize != _viewport)
+        // The pixel density can still be unknown when the control is attached (Android reports
+        // it only once the surface exists), so it is checked again on every layout pass.
+        var scalingChanged = UpdateScaling();
+        if (scalingChanged) Relayout();
+
+        if (finalSize != _viewport || scalingChanged)
         {
             _viewport = finalSize;
             if (!ApplyFit())
@@ -289,9 +294,30 @@ public sealed partial class DocumentView : Control, ILogicalScrollable
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        _topLevel = TopLevel.GetTopLevel(this);
+        if (_topLevel is not null) _topLevel.ScalingChanged += OnScalingChanged;
+        UpdateScaling();
         Relayout();
         OnViewChanged(notifyScrollViewer: true);
+    }
+
+    private TopLevel? _topLevel;
+
+    /// <summary>Reads the device pixels per layout unit. Returns true if the value changed.</summary>
+    private bool UpdateScaling()
+    {
+        var scaling = _topLevel?.RenderScaling ?? 1;
+        if (scaling <= 0 || Math.Abs(scaling - _scaling) < 1e-6) return false;
+        _scaling = scaling;
+        return true;
+    }
+
+    // E.g. the window was moved to a monitor with a different scale factor.
+    private void OnScalingChanged(object? sender, EventArgs e)
+    {
+        if (!UpdateScaling()) return;
+        Relayout();
+        if (!ApplyFit()) OnViewChanged(notifyScrollViewer: true);
     }
 
     private double Snap(double value) => Math.Round(value * _scaling) / _scaling;
@@ -849,6 +875,8 @@ public sealed partial class DocumentView : Control, ILogicalScrollable
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        if (_topLevel is not null) _topLevel.ScalingChanged -= OnScalingChanged;
+        _topLevel = null;
         ClearTiles();
     }
 }

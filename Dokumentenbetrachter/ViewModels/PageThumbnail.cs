@@ -12,7 +12,7 @@ public sealed class PageThumbnail : ObservableObject
 {
     public const double MaxWidth = 128;
     public const double MaxHeight = 180;
-    private const double PixelsPerDip = 1.5;
+    private const double PixelsPerDip = 2.5; // enough for phone screens; thumbnails are small
 
     private readonly IDocument _document;
     private Bitmap? _image;
