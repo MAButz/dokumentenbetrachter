@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Threading.Tasks;
 using Android.App;
 using Android.Content;
@@ -23,6 +23,28 @@ namespace Dokumentenbetrachter.Android;
     Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
     DataSchemes = ["content", "file"],
     DataMimeType = "application/pdf")]
+[IntentFilter(
+    [Intent.ActionView],
+    Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
+    DataSchemes = ["content", "file"],
+    DataMimeType = "application/x-pdf")]
+// Senders that do not know the type (generic or no MIME type) are recognised by the file name.
+// A path pattern stops at the first dot it can match, hence the variants for names with several dots.
+[IntentFilter(
+    [Intent.ActionView],
+    Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
+    DataSchemes = ["content", "file"],
+    DataHost = "*",
+    DataMimeType = "*/*",
+    DataPathPatterns = [@".*\\.pdf", @".*\\..*\\.pdf", @".*\\..*\\..*\\.pdf", @".*\\..*\\..*\\..*\\.pdf",
+                        @".*\\.PDF", @".*\\..*\\.PDF", @".*\\..*\\..*\\.PDF", @".*\\..*\\..*\\..*\\.PDF"])]
+[IntentFilter(
+    [Intent.ActionView],
+    Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
+    DataSchemes = ["content", "file"],
+    DataHost = "*",
+    DataPathPatterns = [@".*\\.pdf", @".*\\..*\\.pdf", @".*\\..*\\..*\\.pdf", @".*\\..*\\..*\\..*\\.pdf",
+                        @".*\\.PDF", @".*\\..*\\.PDF", @".*\\..*\\..*\\.PDF", @".*\\..*\\..*\\..*\\.PDF"])]
 public class MainActivity : AvaloniaMainActivity
 {
     /// <summary>The live activity; printing and sharing need one to start system UI from.</summary>

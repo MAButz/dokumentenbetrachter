@@ -1,5 +1,12 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" android:installLocation="auto">
+	<!-- Lets the app see which app currently opens PDFs (for "Als Standard-App"). -->
+	<queries>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:mimeType="application/pdf" />
+		</intent>
+	</queries>
 	<application android:label="Dokumentenbetrachter" android:icon="@drawable/Icon">
 		<!-- Used for sharing documents with other apps, see Resources/xml/file_paths.xml -->
 		<provider

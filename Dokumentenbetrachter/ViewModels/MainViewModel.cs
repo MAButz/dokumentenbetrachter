@@ -113,6 +113,75 @@ public partial class MainViewModel : ViewModelBase
     public string RuntimeInfo { get; } =
         $"{System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} · {System.Runtime.InteropServices.RuntimeInformation.OSDescription}";
 
+    // ------------------------------------------------------------ default app for PDF
+
+    /// <summary>True where the app can show and change which app opens PDF files (Android).</summary>
+    public bool CanManagePdfDefault => App.Platform?.GetPdfDefaultApp() is not null;
+
+    [ObservableProperty]
+    public partial bool IsPdfDefaultOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string PdfDefaultText { get; set; } = "";
+
+    /// <summary>Label of the button that takes the next step; null if there is nothing to do.</summary>
+    [ObservableProperty]
+    public partial string? PdfDefaultActionText { get; set; }
+
+    [RelayCommand]
+    private void ShowPdfDefault()
+    {
+        try
+        {
+            switch (App.Platform?.GetPdfDefaultApp())
+            {
+                case null:
+                    return;
+                case { IsThisApp: true }:
+                    PdfDefaultText = "Der Dokumentenbetrachter ist die Standard-App für PDF-Dateien.";
+                    PdfDefaultActionText = null;
+                    break;
+                case { OtherAppName: null }:
+                    PdfDefaultText = "Für PDF-Dateien ist noch keine Standard-App festgelegt.\n\n" +
+                                     "Tippe auf „Auswählen“. Tippe im Dialog zuerst in der Liste auf „Dokumentenbetrachter“ " +
+                                     "und erst danach auf „Immer“.\n\n" +
+                                     "Achtung: Schlägt Android oben eine andere App vor, legt ein direktes „Immer“ diese fest.";
+                    PdfDefaultActionText = "Auswählen";
+                    break;
+                case { OtherAppName: var other }:
+                    PdfDefaultText = $"Zurzeit öffnet „{other}“ PDF-Dateien. Android lässt den Wechsel erst zu, " +
+                                     "wenn diese Festlegung gelöscht ist:\n\n" +
+                                     $"1. Tippe auf „Einstellungen öffnen“ (Einstellungen von „{other}“).\n" +
+                                     "2. Wähle dort „Standardmäßig öffnen“ und dann „Standardeinstellungen löschen“.\n" +
+                                     "3. Komm hierher zurück und rufe „Als Standard-App“ noch einmal auf.";
+                    PdfDefaultActionText = "Einstellungen öffnen";
+                    break;
+            }
+            IsPdfDefaultOpen = true;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Die Standard-App konnte nicht ermittelt werden: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void RunPdfDefaultAction()
+    {
+        IsPdfDefaultOpen = false;
+        try
+        {
+            App.Platform?.RequestPdfDefault();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Das ließ sich nicht öffnen: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void ClosePdfDefault() => IsPdfDefaultOpen = false;
+
     [RelayCommand]
     private void ShowAbout() => IsAboutOpen = true;
 

@@ -143,6 +143,7 @@
                                 <MenuItem Header="Nach links drehen" IsEnabled="{Binding HasDocument}" Command="{Binding RotateLeftCommand}" />
                                 <MenuItem Header="Nach rechts drehen" IsEnabled="{Binding HasDocument}" Command="{Binding RotateRightCommand}" />
                                 <MenuItem Header="-" />
+                                <MenuItem Header="Als Standard-App …" Command="{Binding ShowPdfDefaultCommand}" IsVisible="{Binding CanManagePdfDefault}" />
                                 <MenuItem Header="Info" Command="{Binding ShowAboutCommand}" />
                                 <MenuItem Header="Beenden" Click="OnExitClick" />
                             </MenuFlyout>
@@ -300,6 +301,23 @@
                             <Button Content="Schließen" Classes="accent" CornerRadius="10" Padding="22,8"
                                     HorizontalAlignment="Center" Margin="0,14,0,0"
                                     Command="{Binding CloseAboutCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Border>
+
+                <!-- Default app for PDF files (Android) -->
+                <Border Background="#80000000" IsVisible="{Binding IsPdfDefaultOpen}">
+                    <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="24"
+                            MaxWidth="420">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Standard-App für PDF" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding PdfDefaultText}" />
+                            <WrapPanel HorizontalAlignment="Right" Margin="0,10,0,0">
+                                <Button Content="Schließen" CornerRadius="10" Margin="4" Command="{Binding ClosePdfDefaultCommand}" />
+                                <Button Content="{Binding PdfDefaultActionText}" Classes="accent" CornerRadius="10" Margin="4"
+                                        IsVisible="{Binding PdfDefaultActionText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                        Command="{Binding RunPdfDefaultActionCommand}" />
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                 </Border>

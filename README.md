@@ -36,7 +36,9 @@ Fertige Pakete stehen unter **Releases**:
   .NET-Installation nötig.
 - **Android:** die APK-Datei auf dem Gerät öffnen und die Installation aus unbekannter
   Quelle erlauben. Die APK ist mit einem Entwicklungsschlüssel signiert, nicht für den
-  Play Store.
+  Play Store. Um PDFs standardmäßig mit der App zu öffnen: Menü ⋮ → „Als Standard-App …“.
+  Android kennt dafür keinen Schalter; die App zeigt, welche App gerade zuständig ist, und
+  führt zum passenden Schritt (Auswahldialog bzw. Einstellungen der anderen App).
 
 ## Bedienung in Kürze
 
