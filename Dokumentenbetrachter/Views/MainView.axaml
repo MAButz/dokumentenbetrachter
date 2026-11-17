@@ -124,7 +124,8 @@
                         <PathIcon Data="{StaticResource IconMore}" />
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Header="Öffnen …" Click="OnOpenClick" InputGesture="Ctrl+O" />
+                                <MenuItem Header="Öffnen …" Click="OnOpenClick" />
+                                <MenuItem Header="Schließen" IsEnabled="{Binding HasDocument}" Click="OnCloseDocumentClick" />
                                 <MenuItem Header="Speichern unter …" IsEnabled="{Binding HasDocument}" Click="OnSaveAsClick" />
                                 <MenuItem Header="Drucken …" IsEnabled="{Binding HasDocument}" Click="OnPrintClick" IsVisible="{Binding CanPrint}" />
                                 <MenuItem Header="Teilen …" IsEnabled="{Binding HasDocument}" Click="OnShareClick" IsVisible="{Binding CanShare}" />

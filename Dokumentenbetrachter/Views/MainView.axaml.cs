@@ -113,6 +113,14 @@ public partial class MainView : UserControl
 
     private void OnSelectAllClick(object? sender, RoutedEventArgs e) => View.SelectAll();
 
+    private async void OnCloseDocumentClick(object? sender, RoutedEventArgs e) => await CloseDocumentAsync();
+
+    private async Task CloseDocumentAsync()
+    {
+        await CloseFieldEditorAsync(commit: false);
+        ViewModel?.CloseDocumentCommand.Execute(null);
+    }
+
     private void OnExitClick(object? sender, RoutedEventArgs e)
     {
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
@@ -308,6 +316,8 @@ public partial class MainView : UserControl
             viewModel.ToggleSidebarCommand.Execute(null);
         else if (!viewModel.HasDocument)
             e.Handled = false;
+        else if (control && e.Key == Key.W)
+            await CloseDocumentAsync();
         else if (control && e.Key == Key.S)
             await PickAndSaveAsync();
         else if (control && e.Key == Key.P && viewModel.CanPrint)

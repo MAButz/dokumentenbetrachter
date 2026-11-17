@@ -324,6 +324,33 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void DismissError() => ErrorMessage = null;
 
+    /// <summary>Closes the current document and returns to the start view.</summary>
+    [RelayCommand]
+    private void CloseDocument()
+    {
+        if (Document is not { } document) return;
+
+        CancelSearch();
+        IsFindOpen = false;
+        SearchText = "";
+        SearchMatches = [];
+        ActiveMatch = -1;
+        SearchStatus = "";
+        Thumbnails = [];
+        SelectedThumbnail = null;
+        Outline = [];
+        SelectedOutlineItem = null;
+        Document = null;
+        PageCount = 0;
+        CurrentPage = 0;
+        PageNumberText = "";
+        _documentName = "";
+        _baseTitle = AppName;
+        Title = AppName;
+        HasUnsavedChanges = false;
+        document.Dispose();
+    }
+
     // --------------------------------------------------------------- navigation
 
     partial void OnCurrentPageChanged(int value)
