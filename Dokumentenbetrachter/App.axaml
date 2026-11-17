@@ -1,0 +1,38 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Dokumentenbetrachter.App"
+             RequestedThemeVariant="Default">
+             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- The app's own colours, one set per theme. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="DocumentBackgroundBrush" Color="#ECEEF1" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#F1F3F5" />
+                    <SolidColorBrush x:Key="SubtleTextBrush" Color="#5F6368" />
+                    <SolidColorBrush x:Key="HairlineBrush" Color="#14000000" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="DocumentBackgroundBrush" Color="#17181A" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#232427" />
+                    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#303236" />
+                    <SolidColorBrush x:Key="SubtleTextBrush" Color="#A3A7AE" />
+                    <SolidColorBrush x:Key="HairlineBrush" Color="#1FFFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme>
+            <!-- Accent taken from the app icon. -->
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light" Accent="#C62828" />
+                <ColorPaletteResources x:Key="Dark" Accent="#EF5350" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+    </Application.Styles>
+</Application>

@@ -1,0 +1,484 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Dokumentenbetrachter.Controls;
+using Dokumentenbetrachter.Documents;
+
+namespace Dokumentenbetrachter.ViewModels;
+
+public partial class MainViewModel : ViewModelBase
+{
+    private const string AppName = "Dokumentenbetrachter";
+    private const double ZoomStep = 1.2;
+
+    private DocumentData? _pendingData;
+    private string _pendingName = "";
+    private CancellationTokenSource? _searchCancellation;
+    private string _documentName = "";
+    private string _baseTitle = AppName;
+
+    /// <summary>Form fields were filled in since the document was opened or last saved.</summary>
+    [ObservableProperty]
+    public partial bool HasUnsavedChanges { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDocument))]
+    public partial IDocument? Document { get; set; }
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = AppName;
+
+    [ObservableProperty]
+    public partial int PageCount { get; set; }
+
+    /// <summary>Zero-based index of the page shown.</summary>
+    [ObservableProperty]
+    public partial int CurrentPage { get; set; }
+
+    /// <summary>One-based page number as typed into the toolbar.</summary>
+    [ObservableProperty]
+    public partial string PageNumberText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZoomText))]
+    public partial double Zoom { get; set; } = 1.0;
+
+    [ObservableProperty]
+    public partial SizingMode SizingMode { get; set; } = SizingMode.FitWidth;
+
+    [ObservableProperty]
+    public partial int Rotation { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSidebarOpen { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PageThumbnail> Thumbnails { get; set; } = [];
+
+    [ObservableProperty]
+    public partial PageThumbnail? SelectedThumbnail { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOutline))]
+    public partial IReadOnlyList<OutlineItem> Outline { get; set; } = [];
+
+    [ObservableProperty]
+    public partial OutlineItem? SelectedOutlineItem { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsFindOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<SearchMatch> SearchMatches { get; set; } = [];
+
+    [ObservableProperty]
+    public partial int ActiveMatch { get; set; } = -1;
+
+    [ObservableProperty]
+    public partial string SearchStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErrorMessage { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsPasswordPromptOpen { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsPasswordWrong { get; set; }
+
+    [ObservableProperty]
+    public partial string Password { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsAboutOpen { get; set; }
+
+    /// <summary>The app version, e.g. "1.0.0" (without the source revision the build appends).</summary>
+    public string AppVersion { get; } =
+        (typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+         ?? typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)
+         ?? "").Split('+')[0];
+
+    public string RuntimeInfo { get; } =
+        $"{System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} · {System.Runtime.InteropServices.RuntimeInformation.OSDescription}";
+
+    [RelayCommand]
+    private void ShowAbout() => IsAboutOpen = true;
+
+    [RelayCommand]
+    private void CloseAbout() => IsAboutOpen = false;
+
+    public bool HasDocument => Document is not null;
+
+    public bool HasOutline => Outline.Count > 0;
+
+    public string ZoomText => $"{Zoom * 100:0} %";
+
+    // ------------------------------------------------------------------ opening
+
+    /// <summary>Reads the stream completely and shows the document. The stream is disposed.</summary>
+    public async Task OpenAsync(Func<Task<Stream>> openStream, string name)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        ErrorMessage = null;
+        try
+        {
+            var data = await Task.Run(async () =>
+            {
+                await using var stream = await openStream();
+                return await DocumentData.ReadAsync(stream);
+            });
+            await OpenDataAsync(data, name, null);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"„{name}“ konnte nicht geöffnet werden: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task OpenDataAsync(DocumentData data, string name, string? password)
+    {
+        IDocument document;
+        IReadOnlyList<OutlineItem> outline;
+        try
+        {
+            (document, outline) = await Task.Run(() =>
+            {
+                var opened = DocumentFactory.Open(data, password);
+                return (opened, opened.GetOutline());
+            });
+        }
+        catch (PasswordRequiredException)
+        {
+            // Keep the bytes and ask; SubmitPassword retries with them.
+            _pendingData = data;
+            _pendingName = name;
+            IsPasswordWrong = password is not null;
+            Password = "";
+            IsPasswordPromptOpen = true;
+            return;
+        }
+        catch
+        {
+            data.Dispose();
+            throw;
+        }
+
+        var previous = Document;
+        CancelSearch();
+        SearchMatches = [];
+        ActiveMatch = -1;
+        SearchStatus = "";
+        Rotation = 0;
+        SizingMode = SizingMode.FitWidth;
+        PageCount = document.PageCount;
+        Thumbnails = Enumerable.Range(0, document.PageCount).Select(i => new PageThumbnail(document, i)).ToList();
+        Outline = outline;
+        _documentName = name;
+        _baseTitle = $"{(string.IsNullOrWhiteSpace(document.Title) ? name : document.Title)} – {AppName}";
+        Title = _baseTitle;
+        HasUnsavedChanges = false;
+        Document = document;
+        CurrentPage = 0;
+        PageNumberText = document.PageCount > 0 ? "1" : "";
+        SelectedThumbnail = Thumbnails.FirstOrDefault();
+        previous?.Dispose();
+
+        if (SearchText.Length > 0) _ = SearchAsync();
+    }
+
+    // --------------------------------------------- forms, saving, printing, sharing
+
+    /// <summary>Raised after a form field changed; views must render the pages again.</summary>
+    public event EventHandler? ContentChanged;
+
+    public bool CanPrint => App.Platform?.CanPrint == true;
+
+    public bool CanShare => App.Platform?.CanShare == true;
+
+    /// <summary>File name to propose when saving or sharing.</summary>
+    public string FileName
+    {
+        get
+        {
+            var name = string.Join("_", _documentName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+            if (name.Length == 0) name = "Dokument";
+            return name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? name : name + ".pdf";
+        }
+    }
+
+    partial void OnHasUnsavedChangesChanged(bool value) => Title = (value ? "● " : "") + _baseTitle;
+
+    /// <summary>Runs a form edit off the UI thread and refreshes the views if it changed anything.</summary>
+    public async Task EditFormAsync(Func<IDocument, bool> edit)
+    {
+        if (Document is not { } document) return;
+        try
+        {
+            if (!await Task.Run(() => edit(document))) return;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Das Feld konnte nicht geändert werden: {ex.Message}";
+            return;
+        }
+        HasUnsavedChanges = true;
+        ContentChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public Task SaveAsync(Func<Task<Stream>> openTarget) => RunBusyAsync("Speichern fehlgeschlagen", async document =>
+    {
+        await Task.Run(async () =>
+        {
+            await using var target = await openTarget();
+            document.Save(target);
+        });
+        if (ReferenceEquals(document, Document)) HasUnsavedChanges = false;
+    });
+
+    public Task PrintAsync(Avalonia.Controls.TopLevel owner) => RunBusyAsync("Drucken fehlgeschlagen", document =>
+        App.Platform is { CanPrint: true } platform
+            ? platform.PrintAsync(document, _documentName, owner)
+            : Task.CompletedTask);
+
+    public Task ShareAsync(Avalonia.Controls.TopLevel owner) => RunBusyAsync("Teilen fehlgeschlagen", async document =>
+    {
+        if (App.Platform is not { CanShare: true } platform) return;
+
+        // Share the current state (including filled-in fields) as a file of its own.
+        var directory = Path.Combine(Path.GetTempPath(), "shared");
+        var path = Path.Combine(directory, FileName);
+        await Task.Run(() =>
+        {
+            Directory.CreateDirectory(directory);
+            using var target = File.Create(path);
+            document.Save(target);
+        });
+        await platform.ShareAsync(path, _documentName, owner);
+    });
+
+    private async Task RunBusyAsync(string failure, Func<IDocument, Task> action)
+    {
+        if (IsBusy || Document is not { } document) return;
+        IsBusy = true;
+        ErrorMessage = null;
+        try
+        {
+            await action(document);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"{failure}: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SubmitPassword()
+    {
+        if (_pendingData is not { } data) return;
+        _pendingData = null;
+        IsPasswordPromptOpen = false;
+        IsBusy = true;
+        try
+        {
+            await OpenDataAsync(data, _pendingName, Password);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"„{_pendingName}“ konnte nicht geöffnet werden: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelPassword()
+    {
+        _pendingData?.Dispose();
+        _pendingData = null;
+        IsPasswordPromptOpen = false;
+    }
+
+    [RelayCommand]
+    private void DismissError() => ErrorMessage = null;
+
+    // --------------------------------------------------------------- navigation
+
+    partial void OnCurrentPageChanged(int value)
+    {
+        if (!HasDocument) return;
+        PageNumberText = (value + 1).ToString();
+        SelectedThumbnail = value >= 0 && value < Thumbnails.Count ? Thumbnails[value] : null;
+    }
+
+    // The list clears its selection whenever its items change; only a real pick navigates.
+    partial void OnSelectedThumbnailChanged(PageThumbnail? value)
+    {
+        if (value is not null && ReferenceEquals(Thumbnails.ElementAtOrDefault(value.Index), value))
+            CurrentPage = value.Index;
+    }
+
+    [RelayCommand]
+    private void GoToTypedPage()
+    {
+        if (int.TryParse(PageNumberText, out var number) && PageCount > 0)
+            CurrentPage = Math.Clamp(number, 1, PageCount) - 1;
+        if (HasDocument) PageNumberText = (CurrentPage + 1).ToString();
+    }
+
+    [RelayCommand]
+    private void NextPage() => CurrentPage = Math.Min(CurrentPage + 1, Math.Max(0, PageCount - 1));
+
+    [RelayCommand]
+    private void PreviousPage() => CurrentPage = Math.Max(CurrentPage - 1, 0);
+
+    partial void OnSelectedOutlineItemChanged(OutlineItem? value)
+    {
+        if (value is { PageIndex: >= 0 } && value.PageIndex < PageCount)
+            CurrentPage = value.PageIndex;
+    }
+
+    [RelayCommand]
+    private void ToggleSidebar() => IsSidebarOpen = !IsSidebarOpen;
+
+    // --------------------------------------------------------- zoom and rotation
+
+    [RelayCommand]
+    private void ZoomIn() => SetZoom(Zoom * ZoomStep);
+
+    [RelayCommand]
+    private void ZoomOut() => SetZoom(Zoom / ZoomStep);
+
+    [RelayCommand]
+    private void ZoomOriginal() => SetZoom(1.0);
+
+    private void SetZoom(double zoom)
+    {
+        SizingMode = SizingMode.Free;
+        Zoom = Math.Clamp(zoom, DocumentView.MinZoom, DocumentView.MaxZoom);
+    }
+
+    [RelayCommand]
+    private void FitWidth() => SizingMode = SizingMode.FitWidth;
+
+    [RelayCommand]
+    private void FitPage() => SizingMode = SizingMode.FitPage;
+
+    [RelayCommand]
+    private void RotateLeft() => Rotation = (Rotation + 3) % 4;
+
+    [RelayCommand]
+    private void RotateRight() => Rotation = (Rotation + 1) % 4;
+
+    // ------------------------------------------------------------------- search
+
+    [RelayCommand]
+    private void ToggleFind()
+    {
+        IsFindOpen = !IsFindOpen;
+        if (!IsFindOpen) SearchText = "";
+    }
+
+    [RelayCommand]
+    private void CloseFind()
+    {
+        IsFindOpen = false;
+        SearchText = "";
+    }
+
+    partial void OnSearchTextChanged(string value) => _ = SearchAsync();
+
+    private void CancelSearch()
+    {
+        _searchCancellation?.Cancel();
+        _searchCancellation = null;
+    }
+
+    private async Task SearchAsync()
+    {
+        CancelSearch();
+        var document = Document;
+        var text = SearchText;
+        if (document is null || text.Length == 0)
+        {
+            SearchMatches = [];
+            ActiveMatch = -1;
+            SearchStatus = "";
+            return;
+        }
+
+        var cancellation = _searchCancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
+        try
+        {
+            await Task.Delay(250, token); // wait for the user to stop typing
+            SearchStatus = "Suche …";
+            var matches = await Task.Run(() =>
+            {
+                var found = new List<SearchMatch>();
+                for (var page = 0; page < document.PageCount; page++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    found.AddRange(document.FindText(page, text, matchCase: false));
+                }
+                return found;
+            }, token);
+
+            if (token.IsCancellationRequested || !ReferenceEquals(document, Document)) return;
+
+            // Start at the first hit on or after the page being read.
+            var first = matches.FindIndex(m => m.PageIndex >= CurrentPage);
+            ActiveMatch = -1;
+            SearchMatches = matches;
+            ActiveMatch = matches.Count == 0 ? -1 : Math.Max(first, 0);
+            UpdateSearchStatus();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            SearchStatus = "";
+            ErrorMessage = $"Die Suche ist fehlgeschlagen: {ex.Message}";
+        }
+    }
+
+    private void UpdateSearchStatus() =>
+        SearchStatus = SearchMatches.Count == 0 ? "Nicht gefunden" : $"{ActiveMatch + 1} von {SearchMatches.Count}";
+
+    [RelayCommand]
+    private void FindNext() => StepMatch(1);
+
+    [RelayCommand]
+    private void FindPrevious() => StepMatch(-1);
+
+    private void StepMatch(int direction)
+    {
+        var count = SearchMatches.Count;
+        if (count == 0) return;
+        ActiveMatch = ((ActiveMatch < 0 ? 0 : ActiveMatch + direction) % count + count) % count;
+        UpdateSearchStatus();
+    }
+}

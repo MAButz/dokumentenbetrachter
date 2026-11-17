@@ -1,0 +1,92 @@
+﻿# Dokumentenbetrachter
+
+Ein schlanker PDF-Betrachter für **Windows** und **Android**, gebaut mit .NET 10 und
+[Avalonia UI](https://avaloniaui.net/).
+
+## Über das Projekt
+
+Vorbild ist der GNOME-Dokumentenbetrachter ([Evince](https://gitlab.gnome.org/GNOME/evince)),
+den es nur für Linux gibt. Dieses Projekt bringt dessen Idee – ein schneller, aufgeräumter
+Betrachter ohne Ballast – mit einer gemeinsamen Codebasis auf Windows und Android. Es ist eine
+Neuimplementierung nach dem Aufbau von Evince (Dokumentschicht, Seitenansicht, Oberfläche),
+kein Port des Quelltexts: Die Oberfläche ist in Avalonia geschrieben, das Rendern übernimmt
+[PDFium](https://pdfium.googlesource.com/pdfium/), die PDF-Bibliothek aus Chromium.
+
+Derzeit werden PDF-Dateien unterstützt. Die Dokumentschicht ist so angelegt, dass weitere
+Formate als eigenes Backend ergänzt werden können.
+
+## Funktionen
+
+- Fortlaufende Seitenansicht mit Zoom, Einpassen (Breite / ganze Seite) und Drehen
+- Seitenleiste mit Vorschaubildern und Inhaltsverzeichnis
+- Suche mit Treffermarkierung
+- Text markieren und kopieren (Maus; auf Android langer Druck und Anfasser)
+- PDF-Formulare ausfüllen (Textfelder, Kontrollkästchen, Auswahllisten) und speichern
+- Drucken (Windows: eigener Dialog mit Seitenvorschau; Android: System-Druckdienst)
+- Teilen (Windows-Teilen-Dialog bzw. Android-Share-Sheet)
+- Passwortgeschützte PDFs, „Öffnen mit“ aus anderen Apps
+- Helles und dunkles Design nach Systemeinstellung
+
+## Installieren
+
+Fertige Pakete stehen unter **Releases**:
+
+- **Windows (x64):** ZIP entpacken und `Dokumentenbetrachter.exe` starten. Es ist keine
+  .NET-Installation nötig.
+- **Android:** die APK-Datei auf dem Gerät öffnen und die Installation aus unbekannter
+  Quelle erlauben. Die APK ist mit einem Entwicklungsschlüssel signiert, nicht für den
+  Play Store.
+
+## Bedienung in Kürze
+
+| Aktion | Windows | Android |
+| --- | --- | --- |
+| Öffnen | Menü ⋮ oder Strg+O | Menü ⋮ oder „Öffnen mit“ |
+| Zoomen | Strg+Mausrad, Strg+Plus/Minus | Zwei-Finger-Zoom |
+| Suchen | Strg+F | Lupe |
+| Text markieren | Ziehen, Doppelklick, Strg+A | Langer Druck, Anfasser ziehen |
+| Kopieren | Strg+C | „Kopieren“ in der Leiste unten |
+| Formularfeld ausfüllen | Feld anklicken | Feld antippen |
+| Drucken, Teilen, Speichern | Menü ⋮ (Strg+P, Strg+S) | Menü ⋮ |
+
+## Selbst bauen
+
+Voraussetzungen: .NET 10 SDK, für Android zusätzlich der Workload `android`
+(`dotnet workload install android`).
+
+```
+dotnet run --project Dokumentenbetrachter.Desktop
+dotnet build Dokumentenbetrachter.Android -t:Install
+```
+
+Release-Pakete:
+
+```
+dotnet publish Dokumentenbetrachter.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+dotnet publish Dokumentenbetrachter.Android -c Release
+```
+
+Die Versionsnummer steht in `Directory.Build.props`.
+
+## Aufbau
+
+| Projekt | Inhalt |
+| --- | --- |
+| `Dokumentenbetrachter` | Gemeinsamer Code: Dokumentschicht (`Documents`, PDF-Backend auf PDFium), Seitenansicht (`Controls/DocumentView`), Oberfläche |
+| `Dokumentenbetrachter.Desktop` | Start für Windows (auch Linux/macOS, dort ohne Drucken/Teilen), Windows-Druckdialog |
+| `Dokumentenbetrachter.Android` | Start für Android, Druckdienst, Teilen, „Öffnen mit“ |
+
+Weitere Dateiformate lassen sich als Backend über `IDocument` und `DocumentFactory` ergänzen.
+
+## Bekannte Grenzen
+
+- Nur PDF; keine Anmerkungen, keine Doppelseitenansicht
+- Keine Warnung beim Schließen mit ungespeicherten Formulareingaben (ein „●“ im Fenstertitel zeigt sie an)
+- Windows druckt Seiten als Bild mit höchstens 300 dpi
+- Text markieren setzt eine Textebene im PDF voraus (gescannte Seiten ohne OCR haben keine)
+
+## Verwendete Komponenten
+
+- Avalonia UI – MIT-Lizenz
+- PDFium (Binärpakete von [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) – BSD-3-Clause / Apache-2.0
+- CommunityToolkit.Mvvm – MIT-Lizenz

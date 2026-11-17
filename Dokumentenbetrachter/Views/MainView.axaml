@@ -1,0 +1,332 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:Dokumentenbetrachter.ViewModels"
+             xmlns:doc="using:Dokumentenbetrachter.Documents"
+             xmlns:controls="using:Dokumentenbetrachter.Controls"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="Dokumentenbetrachter.Views.MainView"
+             x:DataType="vm:MainViewModel">
+
+    <UserControl.Resources>
+        <!-- Icon outlines on a 24x24 grid -->
+        <StreamGeometry x:Key="IconSidebar">M3,6H21V8H3Z M3,11H21V13H3Z M3,16H21V18H3Z</StreamGeometry>
+        <StreamGeometry x:Key="IconMinus">M5,11H19V13H5Z</StreamGeometry>
+        <StreamGeometry x:Key="IconPlus">M11,5H13V11H19V13H13V19H11V13H5V11H11Z</StreamGeometry>
+        <StreamGeometry x:Key="IconSearch">M15.5,14H14.71L14.43,13.73C15.41,12.59 16,11.11 16,9.5C16,5.91 13.09,3 9.5,3C5.91,3 3,5.91 3,9.5C3,13.09 5.91,16 9.5,16C11.11,16 12.59,15.41 13.73,14.43L14,14.71V15.5L19,20.49L20.49,19Z M9.5,14C7.01,14 5,11.99 5,9.5C5,7.01 7.01,5 9.5,5C11.99,5 14,7.01 14,9.5C14,11.99 11.99,14 9.5,14Z</StreamGeometry>
+        <StreamGeometry x:Key="IconMore">M12,8A2,2 0 1,0 12,4A2,2 0 0,0 12,8Z M12,14A2,2 0 1,0 12,10A2,2 0 0,0 12,14Z M12,20A2,2 0 1,0 12,16A2,2 0 0,0 12,20Z</StreamGeometry>
+        <StreamGeometry x:Key="IconUp">M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14Z</StreamGeometry>
+        <StreamGeometry x:Key="IconDown">M7.41,8.59L12,13.17L16.59,8.59L18,10L12,16L6,10Z</StreamGeometry>
+        <StreamGeometry x:Key="IconClose">M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12Z</StreamGeometry>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Icon buttons: flat, rounded, tinted on hover by the theme -->
+        <Style Selector="Button.tool">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.tool PathIcon">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+        </Style>
+        <Style Selector="Button.tool.small">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+        </Style>
+
+        <!-- Top bars: a surface with a hairline underneath -->
+        <Style Selector="Border.bar">
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <!-- Groups of related controls inside a bar -->
+        <Style Selector="Border.pill">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- Things floating above the document -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="BoxShadow" Value="0 6 24 0 #33000000" />
+        </Style>
+        <Style Selector="TextBlock.subtle">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+        </Style>
+        <Style Selector="TextBox.plain">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*" Background="{DynamicResource DocumentBackgroundBrush}">
+
+        <!-- Toolbar -->
+        <Border Grid.Row="0" Classes="bar">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Classes="tool" Command="{Binding ToggleSidebarCommand}" AutomationProperties.Name="Seitenleiste" ToolTip.Tip="Seitenleiste (F9)">
+                        <PathIcon Data="{StaticResource IconSidebar}" />
+                    </Button>
+                    <!-- Page: "3 / 12" -->
+                    <Border Classes="pill" IsVisible="{Binding HasDocument}" Padding="2,0,12,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Classes="plain" Width="46" AutomationProperties.Name="Seite"
+                                     HorizontalContentAlignment="Right"
+                                     Text="{Binding PageNumberText}"
+                                     ToolTip.Tip="Seite">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding GoToTypedPageCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <TextBlock Classes="subtle" VerticalAlignment="Center"
+                                       Text="{Binding PageCount, StringFormat='/ {0}'}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                    <!-- Zoom: "− 87 % +" -->
+                    <Border Classes="pill" IsVisible="{Binding HasDocument}" Padding="3">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Classes="tool small" Command="{Binding ZoomOutCommand}" AutomationProperties.Name="Verkleinern" ToolTip.Tip="Verkleinern (Strg+-)">
+                                <PathIcon Data="{StaticResource IconMinus}" />
+                            </Button>
+                            <TextBlock x:Name="ZoomLabel" Width="50" VerticalAlignment="Center" TextAlignment="Center"
+                                       FontSize="13" Text="{Binding ZoomText}" />
+                            <Button Classes="tool small" Command="{Binding ZoomInCommand}" AutomationProperties.Name="Vergrößern" ToolTip.Tip="Vergrößern (Strg++)">
+                                <PathIcon Data="{StaticResource IconPlus}" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                    <Button Classes="tool" Command="{Binding ToggleFindCommand}" IsVisible="{Binding HasDocument}" AutomationProperties.Name="Suchen" ToolTip.Tip="Suchen (Strg+F)">
+                        <PathIcon Data="{StaticResource IconSearch}" />
+                    </Button>
+                    <Button Classes="tool" AutomationProperties.Name="Menü" ToolTip.Tip="Menü">
+                        <PathIcon Data="{StaticResource IconMore}" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Öffnen …" Click="OnOpenClick" InputGesture="Ctrl+O" />
+                                <MenuItem Header="Speichern unter …" IsEnabled="{Binding HasDocument}" Click="OnSaveAsClick" />
+                                <MenuItem Header="Drucken …" IsEnabled="{Binding HasDocument}" Click="OnPrintClick" IsVisible="{Binding CanPrint}" />
+                                <MenuItem Header="Teilen …" IsEnabled="{Binding HasDocument}" Click="OnShareClick" IsVisible="{Binding CanShare}" />
+                                <MenuItem Header="-" />
+                                <MenuItem Header="Kopieren" IsEnabled="{Binding HasDocument}" Click="OnCopyClick" />
+                                <MenuItem Header="Alles markieren" IsEnabled="{Binding HasDocument}" Click="OnSelectAllClick" />
+                                <MenuItem Header="-" />
+                                <MenuItem Header="Vorherige Seite" IsEnabled="{Binding HasDocument}" Command="{Binding PreviousPageCommand}" />
+                                <MenuItem Header="Nächste Seite" IsEnabled="{Binding HasDocument}" Command="{Binding NextPageCommand}" />
+                                <MenuItem Header="-" />
+                                <MenuItem Header="Seitenbreite einpassen" IsEnabled="{Binding HasDocument}" Command="{Binding FitWidthCommand}" />
+                                <MenuItem Header="Ganze Seite einpassen" IsEnabled="{Binding HasDocument}" Command="{Binding FitPageCommand}" />
+                                <MenuItem Header="Originalgröße (100 %)" IsEnabled="{Binding HasDocument}" Command="{Binding ZoomOriginalCommand}" />
+                                <MenuItem Header="-" />
+                                <MenuItem Header="Nach links drehen" IsEnabled="{Binding HasDocument}" Command="{Binding RotateLeftCommand}" />
+                                <MenuItem Header="Nach rechts drehen" IsEnabled="{Binding HasDocument}" Command="{Binding RotateRightCommand}" />
+                                <MenuItem Header="-" />
+                                <MenuItem Header="Info" Command="{Binding ShowAboutCommand}" />
+                                <MenuItem Header="Beenden" Click="OnExitClick" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Find bar -->
+        <Border x:Name="FindBar" Grid.Row="1" Classes="bar" IsVisible="{Binding IsFindOpen}">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                <Border Classes="pill" MaxWidth="420" HorizontalAlignment="Left" MinWidth="140">
+                    <TextBox x:Name="SearchBox" Classes="plain" AutomationProperties.Name="Suchtext"
+                             PlaceholderText="Im Dokument suchen …"
+                             Text="{Binding SearchText}">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding FindNextCommand}" />
+                            <KeyBinding Gesture="Shift+Enter" Command="{Binding FindPreviousCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                </Border>
+                <TextBlock Grid.Column="1" Classes="subtle" VerticalAlignment="Center" Margin="10,0" FontSize="13" Text="{Binding SearchStatus}" />
+                <Button Grid.Column="2" Classes="tool" Command="{Binding FindPreviousCommand}" AutomationProperties.Name="Vorheriger Treffer" ToolTip.Tip="Vorheriger Treffer (Umschalt+F3)">
+                    <PathIcon Data="{StaticResource IconUp}" />
+                </Button>
+                <Button Grid.Column="3" Classes="tool" Command="{Binding FindNextCommand}" AutomationProperties.Name="Nächster Treffer" ToolTip.Tip="Nächster Treffer (F3)">
+                    <PathIcon Data="{StaticResource IconDown}" />
+                </Button>
+                <Button Grid.Column="4" Classes="tool" Command="{Binding CloseFindCommand}" AutomationProperties.Name="Schließen" ToolTip.Tip="Schließen (Esc)">
+                    <PathIcon Data="{StaticResource IconClose}" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Sidebar + document -->
+        <SplitView x:Name="Split" Grid.Row="2"
+                   IsPaneOpen="{Binding IsSidebarOpen, Mode=TwoWay}"
+                   PaneBackground="{DynamicResource SurfaceBrush}"
+                   DisplayMode="Inline" OpenPaneLength="196">
+            <SplitView.Pane>
+                <TabControl Padding="0">
+                    <TabItem Header="Vorschau">
+                        <ListBox ItemsSource="{Binding Thumbnails}" Background="Transparent"
+                                 SelectedItem="{Binding SelectedThumbnail}">
+                            <ListBox.Styles>
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="CornerRadius" Value="10" />
+                                    <Setter Property="Margin" Value="8,2" />
+                                    <Setter Property="Padding" Value="8,10,8,6" />
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PageThumbnail">
+                                    <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                        <Border Width="{Binding Width}" Height="{Binding Height}"
+                                                Background="White" CornerRadius="3" ClipToBounds="True"
+                                                BoxShadow="0 1 5 0 #40000000">
+                                            <Image Source="{Binding Image}" Stretch="Fill" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" FontSize="12" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </TabItem>
+                    <TabItem Header="Inhalt" IsVisible="{Binding HasOutline}">
+                        <TreeView ItemsSource="{Binding Outline}"
+                                  SelectedItem="{Binding SelectedOutlineItem}">
+                            <TreeView.ItemTemplate>
+                                <TreeDataTemplate x:DataType="doc:OutlineItem" ItemsSource="{Binding Children}">
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                </TreeDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                    </TabItem>
+                </TabControl>
+            </SplitView.Pane>
+
+            <Panel>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <controls:DocumentView x:Name="View"
+                                           Background="{DynamicResource DocumentBackgroundBrush}"
+                                           Document="{Binding Document}"
+                                           Zoom="{Binding Zoom}"
+                                           SizingMode="{Binding SizingMode}"
+                                           Rotation="{Binding Rotation}"
+                                           CurrentPage="{Binding CurrentPage}"
+                                           SearchMatches="{Binding SearchMatches}"
+                                           ActiveMatch="{Binding ActiveMatch}" />
+                </ScrollViewer>
+
+                <!-- Hosts the input control while a form field is being filled in.
+                     Light theme, because it sits on the (white) page. -->
+                <ThemeVariantScope RequestedThemeVariant="Light">
+                    <Canvas x:Name="FieldEditorLayer" ClipToBounds="True" />
+                </ThemeVariantScope>
+
+                <!-- Empty state -->
+                <Border Classes="card" IsVisible="{Binding !HasDocument}" Padding="36,32" Margin="24"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380">
+                    <StackPanel Spacing="10">
+                        <Image Source="/Assets/Icon.png" Width="84" Height="84" HorizontalAlignment="Center" />
+                        <TextBlock Text="Dokumentenbetrachter" FontSize="21" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" Margin="0,6,0,0" />
+                        <TextBlock Classes="subtle" TextWrapping="Wrap" TextAlignment="Center"
+                                   Text="PDF-Dokumente ansehen, durchsuchen, ausfüllen, drucken und teilen." />
+                        <Button Classes="accent" Content="Dokument öffnen" Click="OnOpenClick"
+                                HorizontalAlignment="Center" Margin="0,12,0,0" Padding="22,10" CornerRadius="10" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Actions for a text selection made by touch (there is no right-click or Ctrl+C on a phone) -->
+                <Border x:Name="SelectionBar" Classes="card" IsVisible="False" CornerRadius="24" Padding="6"
+                        HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button Classes="accent" Content="Kopieren" Click="OnSelectionCopyClick" CornerRadius="18" Padding="18,8" />
+                        <Button Content="Alles markieren" Click="OnSelectAllClick" CornerRadius="18" Padding="14,8"
+                                Background="Transparent" BorderThickness="0" />
+                        <Button Classes="tool small" Click="OnSelectionClearClick" CornerRadius="17" AutomationProperties.Name="Markierung aufheben">
+                            <PathIcon Data="{StaticResource IconClose}" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" VerticalAlignment="Top" />
+
+                <!-- Error banner -->
+                <Border IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        VerticalAlignment="Bottom" Margin="16" Padding="16,8,8,8" CornerRadius="12"
+                        Background="#B3261E" BoxShadow="0 6 24 0 #33000000">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding ErrorMessage}" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="tool" Foreground="White" AutomationProperties.Name="Meldung schließen" Command="{Binding DismissErrorCommand}">
+                            <PathIcon Data="{StaticResource IconClose}" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Info page -->
+                <Border Background="#80000000" IsVisible="{Binding IsAboutOpen}">
+                    <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="28,28,28,20"
+                            MaxWidth="400">
+                        <StackPanel Spacing="8">
+                            <Image Source="/Assets/Icon.png" Width="76" Height="76" HorizontalAlignment="Center" />
+                            <TextBlock Text="Dokumentenbetrachter" FontSize="21" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" Margin="0,6,0,0" />
+                            <TextBlock Classes="subtle" HorizontalAlignment="Center"
+                                       Text="{Binding AppVersion, StringFormat='Version {0}'}" />
+                            <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"
+                                       Text="Ein schlanker PDF-Betrachter für Windows und Android: Dokumente ansehen und durchsuchen, Text markieren und kopieren, Formulare ausfüllen, drucken und teilen." />
+                            <TextBlock Classes="subtle" TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Margin="0,10,0,0"
+                                       Text="Nach dem Vorbild des GNOME-Dokumentenbetrachters (Evince). Gebaut mit Avalonia UI (MIT-Lizenz) und PDFium (BSD-3-Clause / Apache-2.0)." />
+                            <TextBlock Classes="subtle" TextWrapping="Wrap" TextAlignment="Center" FontSize="12"
+                                       Text="{Binding RuntimeInfo}" />
+                            <Button Content="Schließen" Classes="accent" CornerRadius="10" Padding="22,8"
+                                    HorizontalAlignment="Center" Margin="0,14,0,0"
+                                    Command="{Binding CloseAboutCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Border>
+
+                <!-- Password prompt -->
+                <Border x:Name="PasswordPrompt" Background="#80000000" IsVisible="{Binding IsPasswordPromptOpen}">
+                    <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="24"
+                            MaxWidth="360">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Dieses Dokument ist passwortgeschützt." TextWrapping="Wrap" FontWeight="SemiBold" />
+                            <TextBlock Text="Das Passwort ist falsch." Foreground="#D03030"
+                                       IsVisible="{Binding IsPasswordWrong}" />
+                            <TextBox x:Name="PasswordBox" PasswordChar="•" PlaceholderText="Passwort" CornerRadius="10"
+                                     Text="{Binding Password}">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SubmitPasswordCommand}" />
+                                    <KeyBinding Gesture="Escape" Command="{Binding CancelPasswordCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                <Button Content="Abbrechen" CornerRadius="10" Command="{Binding CancelPasswordCommand}" />
+                                <Button Content="Öffnen" Classes="accent" CornerRadius="10" Command="{Binding SubmitPasswordCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Border>
+            </Panel>
+        </SplitView>
+    </Grid>
+</UserControl>

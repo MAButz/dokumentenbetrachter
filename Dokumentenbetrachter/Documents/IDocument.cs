@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Avalonia;
+using Avalonia.Media.Imaging;
+
+namespace Dokumentenbetrachter.Documents;
+
+/// <summary>
+/// A loaded document, independent of its file format. This is the counterpart of
+/// Evince's EvDocument: the view and the shell only talk to this interface, each
+/// file format is a backend implementing it.
+///
+/// Coordinates handed in and out are "normalized": fractions (0..1) of the
+/// unrotated page, origin at the top left. All members are thread-safe.
+/// </summary>
+public interface IDocument : IDisposable
+{
+    string? Title { get; }
+
+    int PageCount { get; }
+
+    /// <summary>Size of the unrotated page in points (1/72 inch).</summary>
+    Size GetPageSize(int pageIndex);
+
+    /// <summary>
+    /// Renders <paramref name="region"/> of a page that is scaled to
+    /// <paramref name="fullSize"/> pixels (after applying <paramref name="rotation"/>,
+    /// in quarter turns clockwise). Returns null if the page cannot be rendered.
+    /// With <paramref name="forPrint"/> the page is drawn as it belongs on paper, without
+    /// on-screen aids such as the highlighting of form fields.
+    /// </summary>
+    WriteableBitmap? RenderPage(int pageIndex, PixelSize fullSize, PixelRect region, int rotation, bool forPrint = false);
+
+    IReadOnlyList<OutlineItem> GetOutline();
+
+    IReadOnlyList<SearchMatch> FindText(int pageIndex, string text, bool matchCase);
+
+    DocumentLink? GetLinkAt(int pageIndex, Point normalizedPoint);
+
+    // Text selection. Characters of a page are addressed by their index in reading order.
+
+    /// <summary>Index of the character at (or close to) a point, or -1 if there is no text nearby.</summary>
+    int GetCharIndexAt(int pageIndex, Point normalizedPoint);
+
+    /// <summary>The word around a character, as a range of character indices.</summary>
+    (int Start, int Length) GetWordAt(int pageIndex, int charIndex);
+
+    /// <summary>Boxes covering a run of characters. A negative <paramref name="count"/> means "to the end of the page".</summary>
+    IReadOnlyList<Rect> GetTextRects(int pageIndex, int start, int count);
+
+    /// <summary>The text of a run of characters. A negative <paramref name="count"/> means "to the end of the page".</summary>
+    string GetText(int pageIndex, int start, int count);
+
+    /// <summary>The fillable (not read-only) form fields on a page.</summary>
+    IReadOnlyList<FormField> GetFormFields(int pageIndex);
+
+    /// <summary>These return true if the document was changed; pages must then be rendered again.</summary>
+    bool SetFormFieldText(FormField field, string text);
+
+    bool ToggleFormField(FormField field);
+
+    bool SelectFormFieldOption(FormField field, int optionIndex);
+
+    /// <summary>True once form fields were changed, i.e. there is something to save.</summary>
+    bool IsModified { get; }
+
+    /// <summary>
+    /// Writes the document in its current state. <paramref name="removeSecurity"/> drops
+    /// the password protection, for handing the file to consumers that cannot ask for one.
+    /// </summary>
+    void Save(Stream target, bool removeSecurity = false);
+}
+
+public enum FormFieldKind
+{
+    Text,
+    CheckBox,
+    RadioButton,
+    Choice,
+}
+
+/// <summary>Snapshot of a form field; <see cref="Index"/> identifies it on its page.</summary>
+public sealed record FormField(
+    int PageIndex,
+    int Index,
+    FormFieldKind Kind,
+    Rect Bounds,
+    string Name,
+    string Value,
+    bool IsChecked,
+    bool IsMultiline,
+    bool IsPassword,
+    IReadOnlyList<string> Options,
+    int SelectedOption);
+
+public sealed record OutlineItem(string Title, int PageIndex, IReadOnlyList<OutlineItem> Children);
+
+/// <summary>One search hit; a hit that wraps across lines has several rectangles.</summary>
+public sealed record SearchMatch(int PageIndex, IReadOnlyList<Rect> Rects);
+
+/// <summary>A link target: either a page of the same document or an external URI.</summary>
+public sealed record DocumentLink(int PageIndex, string? Uri);
+
+public class DocumentLoadException(string message) : Exception(message);
+
+public sealed class PasswordRequiredException() : DocumentLoadException("Das Dokument ist passwortgeschützt.");

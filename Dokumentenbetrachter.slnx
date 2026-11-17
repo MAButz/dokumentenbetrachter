@@ -1,0 +1,7 @@
+﻿<Solution>
+  <Project Path="Dokumentenbetrachter.Android/Dokumentenbetrachter.Android.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="Dokumentenbetrachter.Desktop/Dokumentenbetrachter.Desktop.csproj" />
+  <Project Path="Dokumentenbetrachter/Dokumentenbetrachter.csproj" />
+</Solution>

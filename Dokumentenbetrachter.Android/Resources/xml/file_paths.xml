@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the FileProvider may hand to other apps: only the "shared" folder in the cache,
+     which is where the app writes the copy of a document that is being shared. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>
