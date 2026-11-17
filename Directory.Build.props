@@ -1,7 +1,7 @@
 <Project>
   <!-- One version for all projects; the info page and the Android package read it from here. -->
   <PropertyGroup>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Product>Dokumentenbetrachter</Product>
   </PropertyGroup>
 </Project>

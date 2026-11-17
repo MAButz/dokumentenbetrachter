@@ -186,7 +186,7 @@
             <SplitView.Pane>
                 <TabControl Padding="0">
                     <TabItem Header="Vorschau">
-                        <ListBox ItemsSource="{Binding Thumbnails}" Background="Transparent"
+                        <ListBox ItemsSource="{Binding Thumbnails}" Background="Transparent" Tapped="OnThumbnailTapped"
                                  SelectedItem="{Binding SelectedThumbnail}">
                             <ListBox.Styles>
                                 <Style Selector="ListBoxItem">
@@ -210,7 +210,7 @@
                         </ListBox>
                     </TabItem>
                     <TabItem Header="Inhalt" IsVisible="{Binding HasOutline}">
-                        <TreeView ItemsSource="{Binding Outline}"
+                        <TreeView ItemsSource="{Binding Outline}" Tapped="OnOutlineTapped"
                                   SelectedItem="{Binding SelectedOutlineItem}">
                             <TreeView.ItemTemplate>
                                 <TreeDataTemplate x:DataType="doc:OutlineItem" ItemsSource="{Binding Children}">

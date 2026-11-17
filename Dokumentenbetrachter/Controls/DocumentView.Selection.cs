@@ -213,7 +213,11 @@ public sealed partial class DocumentView
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (!_selectionDragging) return;
+        if (!_selectionDragging)
+        {
+            UpdateHoverCursor(e);
+            return;
+        }
 
         var position = e.GetPosition(this);
         if (_handleDragging)

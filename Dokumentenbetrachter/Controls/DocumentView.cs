@@ -252,11 +252,20 @@ public sealed partial class DocumentView : Control, ILogicalScrollable
     public Rect GetFieldBounds(FormField field) =>
         field.PageIndex < PageCount ? MatchRect(field.PageIndex, field.Bounds).Translate(-_offset) : default;
 
-    public void ScrollToPage(int pageIndex)
+    /// <summary>
+    /// Scrolls a page to the top of the view; with <paramref name="top"/> (0 = top edge of the
+    /// page, 1 = bottom edge) that place on the page instead, as link targets specify it.
+    /// </summary>
+    public void ScrollToPage(int pageIndex, double? top = null)
     {
         if (PageCount == 0) return;
         pageIndex = Math.Clamp(pageIndex, 0, PageCount - 1);
-        ScrollTo(new Vector(_offset.X, _pageTops[pageIndex] - PageMargin / 2));
+
+        // The position is given for the upright page; in a rotated view it means something else, so go to the page start.
+        var within = top is { } fraction && ViewRotation == 0
+            ? Math.Clamp(fraction, 0, 1) * _pagePixels[pageIndex].Height / _scaling
+            : 0;
+        ScrollTo(new Vector(_offset.X, _pageTops[pageIndex] + within - PageMargin / 2));
     }
 
     // ------------------------------------------------------------------- layout
@@ -378,6 +387,8 @@ public sealed partial class DocumentView : Control, ILogicalScrollable
         {
             ClearTiles();
             _formFields.Clear();
+            _linkAreas.Clear();
+            Cursor = Cursor.Default;
             _document = Document;
             ClearSelection();
             _offset = default;
@@ -729,6 +740,51 @@ public sealed partial class DocumentView : Control, ILogicalScrollable
         e.Handled = true;
     }
 
+    // Where the links are, per page, for the hand cursor. Loaded the first time the mouse is over a page.
+    private readonly Dictionary<int, IReadOnlyList<Rect>> _linkAreas = new();
+    private readonly HashSet<int> _linkAreasLoading = new();
+    private static readonly Cursor s_linkCursor = new(StandardCursorType.Hand);
+
+    /// <summary>Shows the hand cursor while the mouse is over a link.</summary>
+    private async void UpdateHoverCursor(PointerEventArgs e)
+    {
+        if (e.Pointer.Type == PointerType.Touch || _document is not { } document || PageCount == 0) return;
+
+        var point = e.GetPosition(this) + _offset;
+        var pageIndex = PageAtY(point.Y);
+        var page = PageRect(pageIndex);
+        var overLink = false;
+        if (page.Contains(point))
+        {
+            if (_linkAreas.TryGetValue(pageIndex, out var areas))
+            {
+                var normalized = RotatePoint(
+                    new Point((point.X - page.X) / page.Width, (point.Y - page.Y) / page.Height),
+                    (4 - ViewRotation) & 3);
+                foreach (var area in areas)
+                    overLink |= area.Contains(normalized);
+            }
+            else if (_linkAreasLoading.Add(pageIndex))
+            {
+                try
+                {
+                    var loaded = await Task.Run(() => document.GetLinkAreas(pageIndex));
+                    if (ReferenceEquals(document, _document)) _linkAreas[pageIndex] = loaded;
+                }
+                catch (Exception)
+                {
+                    // Without the areas there is no hand cursor; the links themselves still work.
+                }
+                finally
+                {
+                    _linkAreasLoading.Remove(pageIndex);
+                }
+                return; // the next mouse move picks the result up
+            }
+        }
+        Cursor = overLink ? s_linkCursor : Cursor.Default;
+    }
+
     private async void OnTapped(object? sender, TappedEventArgs e)
     {
         var document = _document;
@@ -779,7 +835,7 @@ public sealed partial class DocumentView : Control, ILogicalScrollable
 
         if (link.Uri is null)
         {
-            ScrollToPage(link.PageIndex);
+            ScrollToPage(link.PageIndex, link.Top);
         }
         else if (Uri.TryCreate(link.Uri, UriKind.Absolute, out var uri) &&
                  (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeMailto) &&

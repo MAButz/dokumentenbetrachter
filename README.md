@@ -18,7 +18,8 @@ Formate als eigenes Backend ergänzt werden können.
 ## Funktionen
 
 - Fortlaufende Seitenansicht mit Zoom, Einpassen (Breite / ganze Seite) und Drehen
-- Seitenleiste mit Vorschaubildern und Inhaltsverzeichnis
+- Seitenleiste mit Vorschaubildern und Inhaltsverzeichnis; Einträge springen an die genaue Stelle
+- Links im Dokument: Sprünge innerhalb des PDFs, Web- und Mail-Adressen (auch wenn sie nur als Text dastehen)
 - Suche mit Treffermarkierung
 - Text markieren und kopieren (Maus; auf Android langer Druck und Anfasser)
 - PDF-Formulare ausfüllen (Textfelder, Kontrollkästchen, Auswahllisten) und speichern

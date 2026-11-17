@@ -193,7 +193,7 @@ internal sealed unsafe class PdfDocument : IDocument
                     (int)(normalizedPoint.X * deviceWidth), (int)(normalizedPoint.Y * deviceHeight), &x, &y);
 
                 var link = Pdfium.FPDFLink_GetLinkAtPoint(page, x, y);
-                if (link == 0) return null;
+                if (link == 0) return WebLinkAt(pageIndex, x, y);
 
                 var dest = Pdfium.FPDFLink_GetDest(_document, link);
                 if (dest != 0) return PageLink(dest);
@@ -264,8 +264,9 @@ internal sealed unsafe class PdfDocument : IDocument
                     dest = Pdfium.FPDFAction_GetDest(_document, action);
             }
             var pageIndex = dest != 0 ? Pdfium.FPDFDest_GetDestPageIndex(_document, dest) : -1;
+            var top = pageIndex >= 0 && pageIndex < PageCount ? DestinationTop(dest, pageIndex) : null;
 
-            items.Add(new OutlineItem(title, pageIndex, ReadOutline(bookmark, depth + 1, seen, ref budget)));
+            items.Add(new OutlineItem(title, pageIndex, top, ReadOutline(bookmark, depth + 1, seen, ref budget)));
         }
         return items;
     }
@@ -638,7 +639,114 @@ internal sealed unsafe class PdfDocument : IDocument
     private DocumentLink? PageLink(nint dest)
     {
         var pageIndex = Pdfium.FPDFDest_GetDestPageIndex(_document, dest);
-        return pageIndex >= 0 && pageIndex < PageCount ? new DocumentLink(pageIndex, null) : null;
+        return pageIndex >= 0 && pageIndex < PageCount ? new DocumentLink(pageIndex, null, DestinationTop(dest, pageIndex)) : null;
+    }
+
+    /// <summary>
+    /// The vertical position a destination points to, as a fraction of the page height from
+    /// the top; null if it names no position. Computed from the page size alone (exact for the
+    /// usual page whose box starts at the origin), so that a table of contents with thousands
+    /// of entries does not have to load every page.
+    /// </summary>
+    private double? DestinationTop(nint dest, int pageIndex)
+    {
+        int hasX, hasY, hasZoom;
+        float x, y, zoom;
+        if (Pdfium.FPDFDest_GetLocationInPage(dest, &hasX, &hasY, &hasZoom, &x, &y, &zoom) == 0 || hasY == 0)
+            return null;
+        return Math.Clamp(1 - y / _pageSizes[pageIndex].Height, 0, 1);
+    }
+
+    /// <summary>A URL written out in the page text at this point (page coordinates), if any.</summary>
+    private DocumentLink? WebLinkAt(int pageIndex, double x, double y)
+    {
+        var textPage = GetTextPage(pageIndex, out _);
+        if (textPage == 0) return null;
+        var webLinks = Pdfium.FPDFLink_LoadWebLinks(textPage);
+        if (webLinks == 0) return null;
+        try
+        {
+            var count = Pdfium.FPDFLink_CountWebLinks(webLinks);
+            for (var i = 0; i < count; i++)
+            {
+                var rectCount = Pdfium.FPDFLink_CountRects(webLinks, i);
+                for (var r = 0; r < rectCount; r++)
+                {
+                    double left, top, right, bottom;
+                    if (Pdfium.FPDFLink_GetRect(webLinks, i, r, &left, &top, &right, &bottom) == 0) continue;
+                    if (x < left || x > right || y < bottom || y > top) continue;
+
+                    var length = Pdfium.FPDFLink_GetURL(webLinks, i, null, 0);
+                    if (length <= 1) return null;
+                    var buffer = new char[length];
+                    fixed (char* p = buffer)
+                        Pdfium.FPDFLink_GetURL(webLinks, i, p, length);
+                    return new DocumentLink(-1, new string(buffer, 0, length - 1));
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            Pdfium.FPDFLink_CloseWebLinks(webLinks);
+        }
+    }
+
+    public IReadOnlyList<Rect> GetLinkAreas(int pageIndex)
+    {
+        var areas = new List<Rect>();
+        lock (Pdfium.Lock)
+        {
+            if (_document == 0) return areas;
+            var page = LoadPage(pageIndex);
+            if (page == 0) return areas;
+            try
+            {
+                var (deviceWidth, deviceHeight) = VirtualDevice(pageIndex);
+                void Add(double left, double top, double right, double bottom)
+                {
+                    int x1, y1, x2, y2;
+                    Pdfium.FPDF_PageToDevice(page, 0, 0, deviceWidth, deviceHeight, 0, left, top, &x1, &y1);
+                    Pdfium.FPDF_PageToDevice(page, 0, 0, deviceWidth, deviceHeight, 0, right, bottom, &x2, &y2);
+                    areas.Add(new Rect(
+                        new Point((double)x1 / deviceWidth, (double)y1 / deviceHeight),
+                        new Point((double)x2 / deviceWidth, (double)y2 / deviceHeight)));
+                }
+
+                // Link annotations
+                int position = 0;
+                nint link;
+                while (Pdfium.FPDFLink_Enumerate(page, &position, &link) != 0)
+                {
+                    Pdfium.RectF rect;
+                    if (Pdfium.FPDFLink_GetAnnotRect(link, &rect) != 0) Add(rect.Left, rect.Top, rect.Right, rect.Bottom);
+                }
+
+                // URLs in the text
+                var textPage = GetTextPage(pageIndex, out _);
+                var webLinks = textPage != 0 ? Pdfium.FPDFLink_LoadWebLinks(textPage) : 0;
+                if (webLinks != 0)
+                {
+                    var count = Pdfium.FPDFLink_CountWebLinks(webLinks);
+                    for (var i = 0; i < count; i++)
+                    {
+                        var rectCount = Pdfium.FPDFLink_CountRects(webLinks, i);
+                        for (var r = 0; r < rectCount; r++)
+                        {
+                            double left, top, right, bottom;
+                            if (Pdfium.FPDFLink_GetRect(webLinks, i, r, &left, &top, &right, &bottom) != 0)
+                                Add(left, top, right, bottom);
+                        }
+                    }
+                    Pdfium.FPDFLink_CloseWebLinks(webLinks);
+                }
+            }
+            finally
+            {
+                ClosePage(page);
+            }
+        }
+        return areas;
     }
 
     private (int Width, int Height) VirtualDevice(int pageIndex)

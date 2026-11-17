@@ -38,6 +38,9 @@ public interface IDocument : IDisposable
 
     DocumentLink? GetLinkAt(int pageIndex, Point normalizedPoint);
 
+    /// <summary>Where the links of a page are, for showing that they can be clicked.</summary>
+    IReadOnlyList<Rect> GetLinkAreas(int pageIndex);
+
     // Text selection. Characters of a page are addressed by their index in reading order.
 
     /// <summary>Index of the character at (or close to) a point, or -1 if there is no text nearby.</summary>
@@ -94,13 +97,20 @@ public sealed record FormField(
     IReadOnlyList<string> Options,
     int SelectedOption);
 
-public sealed record OutlineItem(string Title, int PageIndex, IReadOnlyList<OutlineItem> Children);
+/// <summary>
+/// An entry of the table of contents. <see cref="Top"/> is where on the page it points to
+/// (0 = top edge, 1 = bottom edge), or null for "the page as a whole".
+/// </summary>
+public sealed record OutlineItem(string Title, int PageIndex, double? Top, IReadOnlyList<OutlineItem> Children);
 
 /// <summary>One search hit; a hit that wraps across lines has several rectangles.</summary>
 public sealed record SearchMatch(int PageIndex, IReadOnlyList<Rect> Rects);
 
-/// <summary>A link target: either a page of the same document or an external URI.</summary>
-public sealed record DocumentLink(int PageIndex, string? Uri);
+/// <summary>
+/// A link target: either a place in the same document (page and, if the link says so,
+/// the vertical position on it as in <see cref="OutlineItem.Top"/>) or an external URI.
+/// </summary>
+public sealed record DocumentLink(int PageIndex, string? Uri, double? Top = null);
 
 public class DocumentLoadException(string message) : Exception(message);
 

@@ -389,10 +389,22 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void PreviousPage() => CurrentPage = Math.Max(CurrentPage - 1, 0);
 
+    /// <summary>Asks the view to show a place in the document: page and, if known, the position on it (see <see cref="OutlineItem.Top"/>).</summary>
+    public event Action<int, double?>? NavigationRequested;
+
     partial void OnSelectedOutlineItemChanged(OutlineItem? value)
     {
-        if (value is { PageIndex: >= 0 } && value.PageIndex < PageCount)
-            CurrentPage = value.PageIndex;
+        if (value is not null) NavigateTo(value);
+    }
+
+    /// <summary>Jumps to where an entry of the table of contents points.</summary>
+    public void NavigateTo(OutlineItem item)
+    {
+        if (item.PageIndex < 0 || item.PageIndex >= PageCount) return;
+        if (NavigationRequested is { } navigate)
+            navigate(item.PageIndex, item.Top);
+        else
+            CurrentPage = item.PageIndex;
     }
 
     [RelayCommand]

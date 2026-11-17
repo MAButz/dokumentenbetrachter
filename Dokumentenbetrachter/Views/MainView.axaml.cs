@@ -73,12 +73,14 @@ public partial class MainView : UserControl
         if (_subscribedViewModel is { } previous)
         {
             previous.ContentChanged -= OnContentChanged;
+            previous.NavigationRequested -= OnNavigationRequested;
             if (previous.LoseChangesConfirmation == ConfirmLoseChangesAsync) previous.LoseChangesConfirmation = null;
         }
         _subscribedViewModel = viewModel;
         if (viewModel is not null)
         {
             viewModel.ContentChanged += OnContentChanged;
+            viewModel.NavigationRequested += OnNavigationRequested;
             viewModel.LoseChangesConfirmation = ConfirmLoseChangesAsync;
         }
     }
@@ -125,6 +127,29 @@ public partial class MainView : UserControl
     private void OnUnsavedCancelClick(object? sender, RoutedEventArgs e) => _unsavedChoice?.TrySetResult("cancel");
 
     private void OnContentChanged(object? sender, EventArgs e) => View.InvalidateContent();
+
+    // ------------------------------------------------------------------ navigation
+
+    private void OnNavigationRequested(int pageIndex, double? top)
+    {
+        View.ScrollToPage(pageIndex, top);
+        CloseSidebarIfOverlaying();
+    }
+
+    // Selecting an entry navigates; tapping the entry that is already selected must do so again.
+    private void OnOutlineTapped(object? sender, TappedEventArgs e)
+    {
+        if (ViewModel is { SelectedOutlineItem: { } item } viewModel) viewModel.NavigateTo(item);
+    }
+
+    private void OnThumbnailTapped(object? sender, TappedEventArgs e) => CloseSidebarIfOverlaying();
+
+    /// <summary>On narrow screens the sidebar covers the document, so get it out of the way once a target was picked.</summary>
+    private void CloseSidebarIfOverlaying()
+    {
+        if (Split.DisplayMode == SplitViewDisplayMode.Overlay && ViewModel is { } viewModel)
+            viewModel.IsSidebarOpen = false;
+    }
 
     private static void FocusWhenShown(AvaloniaPropertyChangedEventArgs e, Control target)
     {

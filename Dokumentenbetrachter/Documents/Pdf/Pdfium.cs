@@ -281,4 +281,35 @@ internal static unsafe partial class Pdfium
 
     [LibraryImport(Lib)]
     public static partial nint FPDFLink_GetAction(nint link);
+
+    /// <summary>Position a destination scrolls to, in page coordinates; each part is optional.</summary>
+    [LibraryImport(Lib)]
+    public static partial int FPDFDest_GetLocationInPage(nint dest, int* hasX, int* hasY, int* hasZoom, float* x, float* y, float* zoom);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFLink_Enumerate(nint page, int* startPosition, nint* link);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFLink_GetAnnotRect(nint link, RectF* rect);
+
+    // Web links: URLs that merely appear in the page text, without a link annotation.
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFLink_LoadWebLinks(nint textPage);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFLink_CloseWebLinks(nint webLinks);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFLink_CountWebLinks(nint webLinks);
+
+    /// <summary>Returns the number of UTF-16 units including the terminator.</summary>
+    [LibraryImport(Lib)]
+    public static partial int FPDFLink_GetURL(nint webLinks, int linkIndex, char* buffer, int bufferLength);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFLink_CountRects(nint webLinks, int linkIndex);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFLink_GetRect(nint webLinks, int linkIndex, int rectIndex, double* left, double* top, double* right, double* bottom);
 }
