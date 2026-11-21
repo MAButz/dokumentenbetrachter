@@ -47,6 +47,15 @@ public interface IDocument : IDisposable
     /// </summary>
     IReadOnlyList<FontInfo> GetFonts(System.Threading.CancellationToken cancellation);
 
+    /// <summary>Whether the document carries digital signatures. Quick; nothing is checked yet.</summary>
+    bool HasSignatures { get; }
+
+    /// <summary>
+    /// The digital signatures of the document, each one checked. Empty if it is not signed.
+    /// Reads the whole file again and can take a moment.
+    /// </summary>
+    IReadOnlyList<SignatureInfo> GetSignatures();
+
     /// <summary>Where the links of a page are, for showing that they can be clicked.</summary>
     IReadOnlyList<Rect> GetLinkAreas(int pageIndex);
 
@@ -103,6 +112,36 @@ public sealed record DocumentProperties(
 
 /// <summary>A font used in a document. A subset font contains only the characters the document needs.</summary>
 public sealed record FontInfo(string Name, bool IsEmbedded, bool IsSubset);
+
+/// <summary>
+/// A digital signature and the outcome of checking it. <see cref="IsIntact"/> says whether the
+/// signed content is unchanged (null: could not be checked, see <see cref="Error"/>);
+/// <see cref="IsCertificateTrusted"/> whether the signer's identity is vouched for by a
+/// certificate authority this device trusts. A signature that does not cover the whole
+/// document was followed by later additions (revision &lt; total revisions).
+/// </summary>
+public sealed record SignatureInfo(string FieldName)
+{
+    public bool? IsIntact { get; init; }
+    public string? Error { get; init; }
+    public bool CoversWholeDocument { get; init; }
+    public int Revision { get; init; }
+    public int TotalRevisions { get; init; }
+    /// <summary>A document timestamp: proves when the document existed, not who signed it.</summary>
+    public bool IsDocumentTimestamp { get; init; }
+    public string? SignerName { get; init; }
+    public string? Issuer { get; init; }
+    public string? Reason { get; init; }
+    public string? Location { get; init; }
+    public DateTimeOffset? SignedAt { get; init; }
+    /// <summary>True if <see cref="SignedAt"/> comes from a timestamp authority rather than the signer's clock.</summary>
+    public bool HasTrustedTime { get; init; }
+    public string? Algorithm { get; init; }
+    public DateTime? CertificateValidFrom { get; init; }
+    public DateTime? CertificateValidTo { get; init; }
+    public bool IsCertificateTrusted { get; init; }
+    public string? CertificateProblem { get; init; }
+}
 
 public enum FormFieldKind
 {

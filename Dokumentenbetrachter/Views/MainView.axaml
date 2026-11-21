@@ -18,6 +18,7 @@
         <StreamGeometry x:Key="IconMore">M12,8A2,2 0 1,0 12,4A2,2 0 0,0 12,8Z M12,14A2,2 0 1,0 12,10A2,2 0 0,0 12,14Z M12,20A2,2 0 1,0 12,16A2,2 0 0,0 12,20Z</StreamGeometry>
         <StreamGeometry x:Key="IconUp">M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14Z</StreamGeometry>
         <StreamGeometry x:Key="IconDown">M7.41,8.59L12,13.17L16.59,8.59L18,10L12,16L6,10Z</StreamGeometry>
+        <StreamGeometry x:Key="IconSignature">M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z</StreamGeometry>
         <StreamGeometry x:Key="IconClose">M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12Z</StreamGeometry>
     </UserControl.Resources>
 
@@ -86,6 +87,11 @@
                     <Button Classes="tool" Command="{Binding ToggleSidebarCommand}" AutomationProperties.Name="Seitenleiste" ToolTip.Tip="Seitenleiste (F9)">
                         <PathIcon Data="{StaticResource IconSidebar}" />
                     </Button>
+                    <Button Classes="tool" Command="{Binding ToggleSignaturesCommand}" IsVisible="{Binding HasSignatures}"
+                            AutomationProperties.Name="Signaturen" ToolTip.Tip="{Binding SignatureSummary}"
+                            Foreground="{Binding SignatureBrush}">
+                        <PathIcon Data="{StaticResource IconSignature}" Foreground="{Binding SignatureBrush}" />
+                    </Button>
                     <!-- Page: "3 / 12" -->
                     <Border Classes="pill" IsVisible="{Binding HasDocument}" Padding="2,0,12,0">
                         <StackPanel Orientation="Horizontal">
@@ -144,6 +150,7 @@
                                 <MenuItem Header="Nach rechts drehen" IsEnabled="{Binding HasDocument}" Command="{Binding RotateRightCommand}" />
                                 <MenuItem Header="-" />
                                 <MenuItem Header="Eigenschaften …" IsEnabled="{Binding HasDocument}" Command="{Binding ShowPropertiesCommand}" />
+                                <MenuItem Header="Signaturen …" IsEnabled="{Binding HasSignatures}" Command="{Binding ShowSignaturesCommand}" />
                                 <MenuItem Header="Als Standard-App …" Command="{Binding ShowPdfDefaultCommand}" IsVisible="{Binding CanManagePdfDefault}" />
                                 <MenuItem Header="Info" Command="{Binding ShowAboutCommand}" />
                                 <MenuItem Header="Beenden" Click="OnExitClick" />
@@ -223,6 +230,7 @@
                 </TabControl>
             </SplitView.Pane>
 
+            <Grid ColumnDefinitions="*,Auto">
             <Panel>
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                     <controls:DocumentView x:Name="View"
@@ -296,7 +304,7 @@
                             <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"
                                        Text="Ein schlanker PDF-Betrachter für Windows und Android: Dokumente ansehen und durchsuchen, Text markieren und kopieren, Formulare ausfüllen, drucken und teilen." />
                             <TextBlock Classes="subtle" TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Margin="0,10,0,0"
-                                       Text="Nach dem Vorbild des GNOME-Dokumentenbetrachters (Evince). Gebaut mit Avalonia UI (MIT-Lizenz) und PDFium (BSD-3-Clause / Apache-2.0)." />
+                                       Text="Nach dem Vorbild des GNOME-Dokumentenbetrachters (Evince). Gebaut mit Avalonia UI (MIT-Lizenz), PDFium (BSD-3-Clause / Apache-2.0) und iText (AGPL-3.0) für die Signaturprüfung." />
                             <TextBlock Classes="subtle" TextWrapping="Wrap" TextAlignment="Center" FontSize="12"
                                        Text="{Binding RuntimeInfo}" />
                             <Button Content="Schließen" Classes="accent" CornerRadius="10" Padding="22,8"
@@ -404,6 +412,57 @@
                     </Border>
                 </Border>
             </Panel>
+
+            <!-- Digital signatures: a panel at the right edge (covers the document on narrow screens) -->
+            <Border x:Name="SignaturePanel" Grid.Column="1" Width="340" IsVisible="{Binding IsSignaturesOpen}"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1,0,0,0">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="*,Auto" Margin="16,8,6,4">
+                        <TextBlock Text="Signaturen" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="tool" Command="{Binding CloseSignaturesCommand}"
+                                AutomationProperties.Name="Signaturen schließen" ToolTip.Tip="Schließen (Esc)">
+                            <PathIcon Data="{StaticResource IconClose}" />
+                        </Button>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="12,0,12,16" Spacing="4">
+                            <TextBlock Classes="subtle" Text="{Binding SignaturesStatus}" TextWrapping="Wrap" Margin="4,0"
+                                       IsVisible="{Binding SignaturesStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <ItemsControl ItemsSource="{Binding SignatureRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SignatureRow">
+                                        <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="12" Padding="14,12" Margin="0,4">
+                                            <StackPanel Spacing="4">
+                                                <SelectableTextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <Grid ColumnDefinitions="Auto,*">
+                                                    <Ellipse Width="10" Height="10" Fill="{Binding StatusBrush}" VerticalAlignment="Top" Margin="0,5,8,0" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" FontSize="13" />
+                                                <ItemsControl ItemsSource="{Binding Details}" Margin="0,4,0,0">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:PropertyRow">
+                                                            <Grid ColumnDefinitions="78,*" Margin="0,2">
+                                                                <TextBlock Classes="subtle" FontSize="12" Text="{Binding Label}" />
+                                                                <SelectableTextBlock Grid.Column="1" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="subtle" FontSize="12" TextWrapping="Wrap" Margin="4,8,4,0"
+                                       IsVisible="{Binding SignatureRows.Count}"
+                                       Text="Zertifikate werden gegen den Zertifikatspeicher dieses Geräts geprüft. Ob ein Zertifikat gesperrt wurde, wird nicht abgefragt (keine Internetverbindung)." />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+            </Grid>
         </SplitView>
     </Grid>
 </UserControl>

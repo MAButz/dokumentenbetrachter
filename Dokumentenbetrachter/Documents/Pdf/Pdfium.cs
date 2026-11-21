@@ -95,6 +95,10 @@ internal static unsafe partial class Pdfium
     [LibraryImport(Lib)]
     public static partial CULong FPDF_GetDocPermissions(nint document);
 
+    /// <summary>Number of digital signatures, -1 on error (fpdf_signature.h).</summary>
+    [LibraryImport(Lib)]
+    public static partial int FPDF_GetSignatureCount(nint document);
+
     /// <summary>-1 if the document is not encrypted.</summary>
     [LibraryImport(Lib)]
     public static partial int FPDF_GetSecurityHandlerRevision(nint document);

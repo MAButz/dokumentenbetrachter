@@ -27,6 +27,10 @@ Formate als eigenes Backend ergänzt werden können.
 - Teilen (Windows-Teilen-Dialog bzw. Android-Share-Sheet)
 - Passwortgeschützte PDFs, „Öffnen mit“ aus anderen Apps
 - Eigenschaften des Dokuments: Metadaten, PDF-Version, Seitengröße, Sicherheit, verwendete Schriftarten
+- Digitale Signaturen prüfen: Bei signierten PDFs erscheint oben links ein Schild, gefärbt nach dem Ergebnis
+  (grün gültig, orange unverändert, aber Unterzeichner nicht bestätigt, rot ungültig). Ein Klick darauf öffnet
+  am rechten Rand die Einzelheiten je Signatur –
+  Inhalt unverändert oder nicht, Unterzeichner, Zeitpunkt, Aussteller, Vertrauen in das Zertifikat
 - Helles und dunkles Design nach Systemeinstellung
 
 ## Installieren
@@ -86,10 +90,15 @@ Weitere Dateiformate lassen sich als Backend über `IDocument` und `DocumentFact
 
 - Nur PDF; keine Anmerkungen, keine Doppelseitenansicht
 - Windows druckt Seiten als Bild mit höchstens 300 dpi
+- Signaturen: Zertifikate werden gegen den Zertifikatspeicher des Geräts geprüft, ohne Internetabfrage –
+  also keine Sperrprüfung (CRL/OCSP) und keine eigene Liste qualifizierter Vertrauensdienste (EU Trusted List).
+  Signieren selbst ist nicht möglich; eine gespeicherte Kopie mit ausgefüllten Feldern verliert die Signaturen
 - Text markieren setzt eine Textebene im PDF voraus (gescannte Seiten ohne OCR haben keine)
 
 ## Verwendete Komponenten
 
 - Avalonia UI – MIT-Lizenz
 - PDFium (Binärpakete von [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) – BSD-3-Clause / Apache-2.0
+- [iText](https://itextpdf.com/) (Signaturprüfung) – AGPL-3.0 oder kommerzielle Lizenz. Wer die App
+  weitergibt, muss dafür entweder den gesamten Quelltext unter der AGPL anbieten oder eine iText-Lizenz haben
 - CommunityToolkit.Mvvm – MIT-Lizenz

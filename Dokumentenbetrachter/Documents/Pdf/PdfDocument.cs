@@ -20,6 +20,7 @@ internal sealed unsafe class PdfDocument : IDocument
     private const int MaxOutlineDepth = 32;
 
     private readonly DocumentData _data;
+    private readonly string? _password;
     private readonly Size[] _pageSizes;
     // FPDF_FORMFILLINFO is a version number followed by callback pointers (more of
     // them in XFA builds); this is comfortably larger than any variant.
@@ -31,9 +32,11 @@ internal sealed unsafe class PdfDocument : IDocument
     private void* _formInfo;
     private IReadOnlyList<OutlineItem>? _outline;
 
-    private PdfDocument(DocumentData data, nint document)
+    private PdfDocument(DocumentData data, nint document, string? password)
     {
         _data = data;
+        _password = password;
+        HasSignatures = Pdfium.FPDF_GetSignatureCount(document) > 0;
         _document = document;
 
         _pageSizes = new Size[Math.Max(0, Pdfium.FPDF_GetPageCount(document))];
@@ -83,7 +86,7 @@ internal sealed unsafe class PdfDocument : IDocument
 
             try
             {
-                return new PdfDocument(data, document);
+                return new PdfDocument(data, document, password);
             }
             catch
             {
@@ -402,6 +405,22 @@ internal sealed unsafe class PdfDocument : IDocument
         var result = new List<FontInfo>(fonts.Values);
         result.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
         return result;
+    }
+
+    public bool HasSignatures { get; }
+
+    public IReadOnlyList<SignatureInfo> GetSignatures()
+    {
+        // The signatures are checked against the file as it was opened, not against
+        // changes made to form fields since then.
+        byte[] file;
+        lock (Pdfium.Lock)
+        {
+            ObjectDisposedException.ThrowIf(_document == 0, this);
+            if (!HasSignatures) return [];
+            file = new ReadOnlySpan<byte>((void*)_data.Pointer, checked((int)_data.Length)).ToArray();
+        }
+        return PdfSignatures.Validate(file, _password);
     }
 
     // ----------------------------------------------------------- text selection

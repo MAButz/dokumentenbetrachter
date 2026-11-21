@@ -15,6 +15,14 @@ namespace Dokumentenbetrachter.ViewModels;
 /// <summary>One line of the properties page: a name and its value.</summary>
 public sealed record PropertyRow(string Label, string Value);
 
+/// <summary>One signature on the signatures page: verdict, what it means, and the details.</summary>
+public sealed record SignatureRow(
+    string Title,
+    string Status,
+    Avalonia.Media.IBrush StatusBrush,
+    string Explanation,
+    IReadOnlyList<PropertyRow> Details);
+
 public partial class MainViewModel : ViewModelBase
 {
     private const string AppName = "Dokumentenbetrachter";
@@ -229,6 +237,158 @@ public partial class MainViewModel : ViewModelBase
         < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
         _ => $"{bytes / (1024.0 * 1024.0):0.#} MB",
     };
+
+    // ------------------------------------------------------------------ signatures
+
+    private static readonly Avalonia.Media.IBrush SignatureGood = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.Parse("#43A047"));
+    private static readonly Avalonia.Media.IBrush SignatureWarning = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.Parse("#FB8C00"));
+    private static readonly Avalonia.Media.IBrush SignatureBad = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.Parse("#E53935"));
+    private static readonly Avalonia.Media.IBrush SignatureUnknown = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.Parse("#9E9E9E"));
+
+    [ObservableProperty]
+    public partial bool IsSignaturesOpen { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<SignatureRow> SignatureRows { get; set; } = [];
+
+    /// <summary>Shown above the list: progress, a failure, or a note about unsaved changes.</summary>
+    [ObservableProperty]
+    public partial string SignaturesStatus { get; set; } = "";
+
+    /// <summary>The open document is signed; only then is the signatures button offered.</summary>
+    [ObservableProperty]
+    public partial bool HasSignatures { get; set; }
+
+    /// <summary>
+    /// Colour of the signatures button: the worst verdict among the signatures
+    /// (red invalid, orange signer not confirmed, green valid), grey while checking.
+    /// </summary>
+    [ObservableProperty]
+    public partial Avalonia.Media.IBrush SignatureBrush { get; set; } = SignatureUnknown;
+
+    /// <summary>The overall verdict in words, as the tooltip of the button.</summary>
+    [ObservableProperty]
+    public partial string SignatureSummary { get; set; } = "Signaturen";
+
+    private string _signaturesResultStatus = "";
+
+    /// <summary>A signed document is checked as soon as it is opened; the result colours the button.</summary>
+    partial void OnDocumentChanged(IDocument? value)
+    {
+        HasSignatures = value?.HasSignatures == true;
+        IsSignaturesOpen = false;
+        SignatureRows = [];
+        SignatureBrush = SignatureUnknown;
+        SignatureSummary = "Signaturen werden geprüft …";
+        SignaturesStatus = _signaturesResultStatus = "Signaturen werden geprüft …";
+        if (HasSignatures) _ = CheckSignaturesAsync(value!);
+    }
+
+    private async Task CheckSignaturesAsync(IDocument document)
+    {
+        IReadOnlyList<SignatureRow> rows = [];
+        string status;
+        try
+        {
+            var signatures = await Task.Run(document.GetSignatures);
+            rows = signatures.Select((signature, index) => DescribeSignature(signature, index + 1)).ToList();
+            status = rows.Count == 0 ? "Die Signaturen dieses Dokuments konnten nicht gelesen werden." : "";
+        }
+        catch (Exception ex)
+        {
+            status = $"Die Signaturen konnten nicht geprüft werden: {ex.Message}";
+        }
+        if (!ReferenceEquals(Document, document)) return; // another document was opened meanwhile
+
+        SignatureRows = rows;
+        SignaturesStatus = _signaturesResultStatus = status;
+        if (rows.Count == 0)
+            (SignatureBrush, SignatureSummary) = (SignatureUnknown, "Signaturen: nicht prüfbar");
+        else if (rows.Any(row => row.StatusBrush == SignatureBad))
+            (SignatureBrush, SignatureSummary) = (SignatureBad, "Signatur ungültig – Details anzeigen");
+        else if (rows.Any(row => row.StatusBrush != SignatureGood))
+            (SignatureBrush, SignatureSummary) = (SignatureWarning, "Signatur unverändert, aber nicht voll bestätigt – Details anzeigen");
+        else
+            (SignatureBrush, SignatureSummary) = (SignatureGood, "Signatur gültig – Details anzeigen");
+    }
+
+    [RelayCommand]
+    private void ShowSignatures()
+    {
+        if (Document is not { HasSignatures: true } document) return;
+        if (SignatureRows.Count > 0)
+            SignaturesStatus = HasUnsavedChanges || document.IsModified
+                ? "Geprüft wurde die Datei, wie sie geöffnet wurde. Eine mit ausgefüllten Formularfeldern gespeicherte Kopie verliert die Gültigkeit der Signaturen."
+                : _signaturesResultStatus;
+        IsSignaturesOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseSignatures() => IsSignaturesOpen = false;
+
+    [RelayCommand]
+    private void ToggleSignatures()
+    {
+        if (IsSignaturesOpen) IsSignaturesOpen = false;
+        else ShowSignatures();
+    }
+
+    private static SignatureRow DescribeSignature(SignatureInfo signature, int number)
+    {
+        var kind = signature.IsDocumentTimestamp ? "Zeitstempel" : "Signatur";
+        var title = signature.SignerName is { } signer ? $"{kind} {number}: {signer}" : $"{kind} {number}";
+
+        string status, explanation;
+        Avalonia.Media.IBrush brush;
+        if (signature.IsIntact is null)
+        {
+            (status, brush) = ("Nicht prüfbar", SignatureUnknown);
+            explanation = $"Die Signatur konnte nicht geprüft werden: {signature.Error}";
+        }
+        else if (signature.IsIntact == false)
+        {
+            (status, brush) = ("Ungültig", SignatureBad);
+            explanation = "Der signierte Inhalt wurde nach dem Signieren verändert, oder die Signatur ist beschädigt.";
+        }
+        else if (!signature.IsCertificateTrusted)
+        {
+            (status, brush) = ("Unverändert, Unterzeichner nicht bestätigt", SignatureWarning);
+            explanation = $"Der signierte Inhalt ist unverändert. {signature.CertificateProblem}";
+        }
+        else if (!signature.CoversWholeDocument)
+        {
+            (status, brush) = ("Gültig für einen früheren Stand", SignatureWarning);
+            explanation = "Signatur und Zertifikat sind in Ordnung.";
+        }
+        else
+        {
+            (status, brush) = ("Gültig", SignatureGood);
+            explanation = "Der signierte Inhalt ist unverändert, und das Zertifikat stammt von einem Aussteller, dem dieses Gerät vertraut.";
+        }
+
+        if (signature.IsIntact == true && !signature.CoversWholeDocument)
+            explanation += signature.Revision > 0 && signature.TotalRevisions > signature.Revision
+                ? $" Die Signatur deckt nur Stand {signature.Revision} von {signature.TotalRevisions} ab: Danach wurde das Dokument ergänzt, zum Beispiel um eine weitere Signatur oder ausgefüllte Felder."
+                : " Die Signatur deckt nicht das gesamte Dokument ab: Nach dem Signieren wurde etwas angefügt.";
+
+        var details = new List<PropertyRow>();
+        void Add(string label, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) details.Add(new PropertyRow(label, value));
+        }
+
+        if (signature.SignedAt is { } time)
+            Add("Zeitpunkt", $"{time.LocalDateTime:dd.MM.yyyy HH:mm:ss} ({(signature.HasTrustedTime ? "Zeitstempel eines Zeitstempeldienstes" : "Uhr des Unterzeichners, nicht bestätigt")})");
+        Add("Grund", signature.Reason);
+        Add("Ort", signature.Location);
+        Add("Aussteller", signature.Issuer);
+        if (signature is { CertificateValidFrom: { } from, CertificateValidTo: { } to })
+            Add("Zertifikat", $"gültig {from:dd.MM.yyyy} – {to:dd.MM.yyyy}");
+        Add("Verfahren", signature.Algorithm);
+        Add("Feld", signature.FieldName);
+
+        return new SignatureRow(title, status, brush, explanation, details);
+    }
 
     // ------------------------------------------------------------ default app for PDF
 
@@ -525,6 +685,7 @@ public partial class MainViewModel : ViewModelBase
         if (Document is not { } document) return;
 
         CloseProperties();
+        IsSignaturesOpen = false;
         CancelSearch();
         IsFindOpen = false;
         SearchText = "";

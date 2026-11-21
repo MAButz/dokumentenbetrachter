@@ -17,6 +17,10 @@
 
         <PackageVersion Include="Xamarin.AndroidX.Core.SplashScreen" Version="1.0.1.15" />
 
+        <!-- Reading and checking PDF signatures. AGPL-3.0 (or a commercial licence). Keep versions in sync. -->
+        <PackageVersion Include="itext" Version="9.8.1.1" />
+        <PackageVersion Include="itext.bouncy-castle-adapter" Version="9.8.1.1" />
+
         <!-- Native PDFium binaries (PDF backend). Keep versions in sync. -->
         <PackageVersion Include="bblanchon.PDFium.Win32" Version="159.0.8152" />
         <PackageVersion Include="bblanchon.PDFium.Linux" Version="159.0.8152" />

@@ -163,6 +163,9 @@ public partial class MainView : UserControl
         var compact = e.NewSize.Width < CompactWidth;
         Split.DisplayMode = compact ? SplitViewDisplayMode.Overlay : SplitViewDisplayMode.Inline;
         ZoomLabel.IsVisible = !compact;
+        // Beside the document where there is room for both, on top of it on a phone.
+        Grid.SetColumn(SignaturePanel, compact ? 0 : 1);
+        SignaturePanel.Width = compact ? double.NaN : 340;
     }
 
     // ------------------------------------------------------ open, save, print, share
@@ -388,6 +391,8 @@ public partial class MainView : UserControl
             _unsavedChoice.TrySetResult("cancel");
         else if (plain && e.Key == Key.Escape && viewModel.IsPropertiesOpen)
             viewModel.ClosePropertiesCommand.Execute(null);
+        else if (plain && e.Key == Key.Escape && viewModel.IsSignaturesOpen)
+            viewModel.IsSignaturesOpen = false;
         else if (plain && e.Key == Key.Escape && viewModel.IsPdfDefaultOpen)
             viewModel.IsPdfDefaultOpen = false;
         else if (plain && e.Key == Key.Escape && viewModel.IsAboutOpen)
