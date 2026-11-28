@@ -23,6 +23,8 @@
                     <SolidColorBrush x:Key="HairlineBrush" Color="#1FFFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <!-- Rounding of everything that pops up (submenus, drop-downs, tooltips), to match the menu. -->
+            <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
         </ResourceDictionary>
     </Application.Resources>
 

@@ -562,6 +562,9 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Raised after a form field changed; views must render the pages again.</summary>
     public event EventHandler? ContentChanged;
 
+    /// <summary>Phones have no "quit": apps are left with the back and home gestures of the system.</summary>
+    public bool CanExit { get; } = !OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS();
+
     public bool CanPrint => App.Platform?.CanPrint == true;
 
     public bool CanShare => App.Platform?.CanShare == true;
