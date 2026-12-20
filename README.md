@@ -103,6 +103,10 @@ Weitere Dateiformate lassen sich als Backend über `IDocument` und `DocumentFact
   Signieren selbst ist nicht möglich; eine gespeicherte Kopie mit ausgefüllten Feldern verliert die Signaturen
 - Text markieren setzt eine Textebene im PDF voraus (gescannte Seiten ohne OCR haben keine)
 
+## Lizenz
+
+MIT-Lizenz, siehe [LICENSE](LICENSE).
+
 ## Verwendete Komponenten
 
 - Avalonia UI – MIT-Lizenz
