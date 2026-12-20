@@ -28,6 +28,20 @@ namespace Dokumentenbetrachter.Android;
     Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
     DataSchemes = ["content", "file"],
     DataMimeType = "application/x-pdf")]
+// Word documents.
+[IntentFilter(
+    [Intent.ActionView],
+    Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
+    DataSchemes = ["content", "file"],
+    DataMimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
+[IntentFilter(
+    [Intent.ActionView],
+    Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
+    DataSchemes = ["content", "file"],
+    DataHost = "*",
+    DataMimeType = "*/*",
+    DataPathPatterns = [@".*\\.docx", @".*\\..*\\.docx", @".*\\..*\\..*\\.docx", @".*\\..*\\..*\\..*\\.docx",
+                        @".*\\.DOCX", @".*\\..*\\.DOCX", @".*\\..*\\..*\\.DOCX", @".*\\..*\\..*\\..*\\.DOCX"])]
 // Senders that do not know the type (generic or no MIME type) are recognised by the file name.
 // A path pattern stops at the first dot it can match, hence the variants for names with several dots.
 [IntentFilter(

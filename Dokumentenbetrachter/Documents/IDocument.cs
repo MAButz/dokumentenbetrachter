@@ -18,6 +18,9 @@ public interface IDocument : IDisposable
 {
     string? Title { get; }
 
+    /// <summary>The extension of files of this format, without the dot: "pdf", "docx".</summary>
+    string FileExtension { get; }
+
     int PageCount { get; }
 
     /// <summary>Size of the unrotated page in points (1/72 inch).</summary>
@@ -118,15 +121,13 @@ public sealed record FontInfo(string Name, bool IsEmbedded, bool IsSubset);
 /// signed content is unchanged (null: could not be checked, see <see cref="Error"/>);
 /// <see cref="IsCertificateTrusted"/> whether the signer's identity is vouched for by a
 /// certificate authority this device trusts. A signature that does not cover the whole
-/// document was followed by later additions (revision &lt; total revisions).
+/// document was followed by later additions.
 /// </summary>
-public sealed record SignatureInfo(string FieldName)
+public sealed record SignatureInfo
 {
     public bool? IsIntact { get; init; }
     public string? Error { get; init; }
     public bool CoversWholeDocument { get; init; }
-    public int Revision { get; init; }
-    public int TotalRevisions { get; init; }
     /// <summary>A document timestamp: proves when the document existed, not who signed it.</summary>
     public bool IsDocumentTimestamp { get; init; }
     public string? SignerName { get; init; }

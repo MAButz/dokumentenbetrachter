@@ -20,7 +20,6 @@ internal sealed unsafe class PdfDocument : IDocument
     private const int MaxOutlineDepth = 32;
 
     private readonly DocumentData _data;
-    private readonly string? _password;
     private readonly Size[] _pageSizes;
     // FPDF_FORMFILLINFO is a version number followed by callback pointers (more of
     // them in XFA builds); this is comfortably larger than any variant.
@@ -32,10 +31,9 @@ internal sealed unsafe class PdfDocument : IDocument
     private void* _formInfo;
     private IReadOnlyList<OutlineItem>? _outline;
 
-    private PdfDocument(DocumentData data, nint document, string? password)
+    private PdfDocument(DocumentData data, nint document)
     {
         _data = data;
-        _password = password;
         HasSignatures = Pdfium.FPDF_GetSignatureCount(document) > 0;
         _document = document;
 
@@ -86,7 +84,7 @@ internal sealed unsafe class PdfDocument : IDocument
 
             try
             {
-                return new PdfDocument(data, document, password);
+                return new PdfDocument(data, document);
             }
             catch
             {
@@ -97,6 +95,8 @@ internal sealed unsafe class PdfDocument : IDocument
     }
 
     public string? Title { get; }
+
+    public string FileExtension => "pdf";
 
     public int PageCount => _pageSizes.Length;
 
@@ -413,14 +413,40 @@ internal sealed unsafe class PdfDocument : IDocument
     {
         // The signatures are checked against the file as it was opened, not against
         // changes made to form fields since then.
+        var raw = new List<RawSignature>();
         byte[] file;
+        bool encrypted;
         lock (Pdfium.Lock)
         {
             ObjectDisposedException.ThrowIf(_document == 0, this);
             if (!HasSignatures) return [];
+
+            var count = Pdfium.FPDF_GetSignatureCount(_document);
+            for (var i = 0; i < count; i++)
+            {
+                var signature = Pdfium.FPDF_GetSignatureObject(_document, i);
+                if (signature == 0) continue;
+
+                var contents = new byte[(int)Pdfium.FPDFSignatureObj_GetContents(signature, null, new CULong(0)).Value];
+                fixed (byte* p = contents)
+                    Pdfium.FPDFSignatureObj_GetContents(signature, p, new CULong((uint)contents.Length));
+                var range = new int[(int)Pdfium.FPDFSignatureObj_GetByteRange(signature, null, new CULong(0)).Value];
+                fixed (int* p = range)
+                    Pdfium.FPDFSignatureObj_GetByteRange(signature, p, new CULong((uint)range.Length));
+
+                raw.Add(new RawSignature(contents, range,
+                    ReadAscii((buffer, length) => Pdfium.FPDFSignatureObj_GetSubFilter(signature, (byte*)buffer, length)),
+                    ReadWide((buffer, length) => Pdfium.FPDFSignatureObj_GetReason(signature, buffer, length)),
+                    ReadAscii((buffer, length) => Pdfium.FPDFSignatureObj_GetTime(signature, (byte*)buffer, length))));
+            }
+            encrypted = Pdfium.FPDF_GetSecurityHandlerRevision(_document) >= 0;
             file = new ReadOnlySpan<byte>((void*)_data.Pointer, checked((int)_data.Length)).ToArray();
         }
-        return PdfSignatures.Validate(file, _password);
+
+        // The cryptography runs without the lock, so that the pages keep rendering meanwhile.
+        var result = new List<SignatureInfo>(raw.Count);
+        foreach (var signature in raw) result.Add(PdfSignatures.Validate(signature, file, encrypted));
+        return result;
     }
 
     // ----------------------------------------------------------- text selection
@@ -713,6 +739,15 @@ internal sealed unsafe class PdfDocument : IDocument
     private delegate CULong WideReader(void* buffer, CULong length);
 
     /// <summary>Reads a UTF-16 string through PDFium's "call twice" buffer protocol (lengths in bytes, incl. terminator).</summary>
+    private static string ReadAscii(WideReader read)
+    {
+        var length = (int)read(null, new CULong(0)).Value;
+        if (length <= 1) return "";
+        var buffer = new byte[length];
+        fixed (byte* p = buffer) read(p, new CULong((uint)length));
+        return Encoding.ASCII.GetString(buffer, 0, length - 1);
+    }
+
     private static string ReadWide(WideReader read)
     {
         var length = (int)read(null, new CULong(0)).Value;

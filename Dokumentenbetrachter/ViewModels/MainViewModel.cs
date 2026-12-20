@@ -367,9 +367,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         if (signature.IsIntact == true && !signature.CoversWholeDocument)
-            explanation += signature.Revision > 0 && signature.TotalRevisions > signature.Revision
-                ? $" Die Signatur deckt nur Stand {signature.Revision} von {signature.TotalRevisions} ab: Danach wurde das Dokument ergänzt, zum Beispiel um eine weitere Signatur oder ausgefüllte Felder."
-                : " Die Signatur deckt nicht das gesamte Dokument ab: Nach dem Signieren wurde etwas angefügt.";
+            explanation += " Die Signatur deckt nicht das gesamte Dokument ab: Danach wurde es ergänzt, zum Beispiel um eine weitere Signatur oder ausgefüllte Felder.";
 
         var details = new List<PropertyRow>();
         void Add(string label, string? value)
@@ -385,7 +383,6 @@ public partial class MainViewModel : ViewModelBase
         if (signature is { CertificateValidFrom: { } from, CertificateValidTo: { } to })
             Add("Zertifikat", $"gültig {from:dd.MM.yyyy} – {to:dd.MM.yyyy}");
         Add("Verfahren", signature.Algorithm);
-        Add("Feld", signature.FieldName);
 
         return new SignatureRow(title, status, brush, explanation, details);
     }
@@ -569,6 +566,9 @@ public partial class MainViewModel : ViewModelBase
 
     public bool CanShare => App.Platform?.CanShare == true;
 
+    /// <summary>"pdf" or "docx": documents are saved and shared in the format they came in.</summary>
+    public string FileExtension => Document?.FileExtension ?? "pdf";
+
     /// <summary>File name to propose when saving or sharing.</summary>
     public string FileName
     {
@@ -576,7 +576,8 @@ public partial class MainViewModel : ViewModelBase
         {
             var name = string.Join("_", _documentName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
             if (name.Length == 0) name = "Dokument";
-            return name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? name : name + ".pdf";
+            var extension = "." + FileExtension;
+            return name.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? name : name + extension;
         }
     }
 

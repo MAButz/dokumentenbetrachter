@@ -55,6 +55,10 @@ public sealed class DocumentData : IDisposable
         return copy;
     }
 
+    /// <summary>The bytes as a stream; valid only as long as this object is.</summary>
+    public unsafe UnmanagedMemoryStream OpenRead() =>
+        new((byte*)_pointer, (long)Length, (long)Length, FileAccess.Read);
+
     private unsafe UnmanagedMemoryStream OpenWrite() =>
         new((byte*)_pointer, 0, (long)Length, FileAccess.Write);
 

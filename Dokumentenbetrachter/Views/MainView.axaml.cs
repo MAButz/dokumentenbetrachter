@@ -17,11 +17,27 @@ public partial class MainView : UserControl
     // Below this width (phones) the sidebar overlays the document instead of shrinking it.
     private const double CompactWidth = 700;
 
+    private const string DocxMimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    private static readonly FilePickerFileType s_documents = new("Dokumente (PDF, Word)")
+    {
+        Patterns = ["*.pdf", "*.docx"],
+        MimeTypes = ["application/pdf", DocxMimeType],
+        AppleUniformTypeIdentifiers = ["com.adobe.pdf", "org.openxmlformats.wordprocessingml.document"],
+    };
+
     private static readonly FilePickerFileType s_pdfFiles = new("PDF-Dokumente")
     {
         Patterns = ["*.pdf"],
         MimeTypes = ["application/pdf"],
         AppleUniformTypeIdentifiers = ["com.adobe.pdf"],
+    };
+
+    private static readonly FilePickerFileType s_docxFiles = new("Word-Dokumente")
+    {
+        Patterns = ["*.docx"],
+        MimeTypes = [DocxMimeType],
+        AppleUniformTypeIdentifiers = ["org.openxmlformats.wordprocessingml.document"],
     };
 
     private MainViewModel? _subscribedViewModel;
@@ -55,6 +71,8 @@ public partial class MainView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (TopLevel.GetTopLevel(this) is { } backSource) backSource.BackRequested -= OnBackRequested;
+        SheetCard.RemoveHandler(Button.ClickEvent, OnSheetItemClick);
         base.OnDetachedFromVisualTree(e);
         // The view model outlives the view (Android re-creates views); do not keep the view alive through it.
         Subscribe(null);
@@ -63,6 +81,8 @@ public partial class MainView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (TopLevel.GetTopLevel(this) is { } backSource) backSource.BackRequested += OnBackRequested;
+        SheetCard.AddHandler(Button.ClickEvent, OnSheetItemClick);
         Subscribe(ViewModel);
     }
 
@@ -166,9 +186,53 @@ public partial class MainView : UserControl
         // Beside the document where there is room for both, on top of it on a phone.
         Grid.SetColumn(SignaturePanel, compact ? 0 : 1);
         SignaturePanel.Width = compact ? double.NaN : 340;
+        _compact = compact;
+        if (!UsesMenuSheet) CloseMenuSheet();
     }
 
     // ------------------------------------------------------ open, save, print, share
+
+    // ------------------------------------------------------------------------ menu
+
+    private bool _compact;
+
+    /// <summary>Phones get the menu as a bottom sheet, wide windows as a drop-down list.</summary>
+    private bool UsesMenuSheet => _compact || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+
+    private void OnMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (!UsesMenuSheet)
+        {
+            Avalonia.Controls.Primitives.FlyoutBase.ShowAttachedFlyout(MenuButton);
+            return;
+        }
+
+        // Start below the edge and let the transition slide it up.
+        SheetCard.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateY(320px)");
+        MenuSheet.IsVisible = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(
+            () => SheetCard.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateY(0px)"),
+            Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private void CloseMenuSheet() => MenuSheet.IsVisible = false;
+
+    private void OnSheetScrimPressed(object? sender, PointerPressedEventArgs e)
+    {
+        CloseMenuSheet();
+        e.Handled = true;
+    }
+
+    /// <summary>Android's back gesture closes the sheet instead of leaving the app.</summary>
+    private void OnBackRequested(object? sender, RoutedEventArgs e)
+    {
+        if (!MenuSheet.IsVisible) return;
+        CloseMenuSheet();
+        e.Handled = true;
+    }
+
+    // Any choice made in the sheet closes it.
+    private void OnSheetItemClick(object? sender, RoutedEventArgs e) => CloseMenuSheet();
 
     private async void OnOpenClick(object? sender, RoutedEventArgs e) => await PickAndOpenAsync();
 
@@ -238,7 +302,7 @@ public partial class MainView : UserControl
         {
             Title = "Dokument öffnen",
             AllowMultiple = false,
-            FileTypeFilter = [s_pdfFiles, FilePickerFileTypes.All],
+            FileTypeFilter = [s_documents, s_pdfFiles, s_docxFiles, FilePickerFileTypes.All],
         });
         if (files.Count != 1) return;
 
@@ -256,8 +320,8 @@ public partial class MainView : UserControl
         {
             Title = "Speichern unter",
             SuggestedFileName = viewModel.FileName,
-            DefaultExtension = "pdf",
-            FileTypeChoices = [s_pdfFiles],
+            DefaultExtension = viewModel.FileExtension,
+            FileTypeChoices = [viewModel.FileExtension == "docx" ? s_docxFiles : s_pdfFiles],
         });
         if (file is not null) await viewModel.SaveAsync(() => file.OpenWriteAsync());
     }
@@ -387,7 +451,9 @@ public partial class MainView : UserControl
         var plain = e.KeyModifiers == KeyModifiers.None;
         e.Handled = true;
 
-        if (plain && e.Key == Key.Escape && _unsavedChoice is not null)
+        if (plain && e.Key == Key.Escape && MenuSheet.IsVisible)
+            CloseMenuSheet();
+        else if (plain && e.Key == Key.Escape && _unsavedChoice is not null)
             _unsavedChoice.TrySetResult("cancel");
         else if (plain && e.Key == Key.Escape && viewModel.IsPropertiesOpen)
             viewModel.ClosePropertiesCommand.Execute(null);

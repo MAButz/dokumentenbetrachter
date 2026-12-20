@@ -99,6 +99,29 @@ internal static unsafe partial class Pdfium
     [LibraryImport(Lib)]
     public static partial int FPDF_GetSignatureCount(nint document);
 
+    [LibraryImport(Lib)]
+    public static partial nint FPDF_GetSignatureObject(nint document, int index);
+
+    /// <summary>The signature container (DER), padded with zeros to the size of its placeholder.</summary>
+    [LibraryImport(Lib)]
+    public static partial CULong FPDFSignatureObj_GetContents(nint signature, void* buffer, CULong length);
+
+    /// <summary>Pairs of offset and length; returns the number of integers.</summary>
+    [LibraryImport(Lib)]
+    public static partial CULong FPDFSignatureObj_GetByteRange(nint signature, int* buffer, CULong length);
+
+    /// <summary>ASCII with terminator, e.g. "adbe.pkcs7.detached".</summary>
+    [LibraryImport(Lib)]
+    public static partial CULong FPDFSignatureObj_GetSubFilter(nint signature, byte* buffer, CULong length);
+
+    /// <summary>UTF-16LE with terminator.</summary>
+    [LibraryImport(Lib)]
+    public static partial CULong FPDFSignatureObj_GetReason(nint signature, void* buffer, CULong length);
+
+    /// <summary>ASCII with terminator, a PDF date ("D:2024…").</summary>
+    [LibraryImport(Lib)]
+    public static partial CULong FPDFSignatureObj_GetTime(nint signature, byte* buffer, CULong length);
+
     /// <summary>-1 if the document is not encrypted.</summary>
     [LibraryImport(Lib)]
     public static partial int FPDF_GetSecurityHandlerRevision(nint document);

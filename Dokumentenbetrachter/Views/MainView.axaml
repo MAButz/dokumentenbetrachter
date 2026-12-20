@@ -29,6 +29,9 @@
         <StreamGeometry x:Key="IconStar">M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.46,13.97L5.82,21L12,17.27Z</StreamGeometry>
         <StreamGeometry x:Key="IconInfo">M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z</StreamGeometry>
         <StreamGeometry x:Key="IconExit">M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13</StreamGeometry>
+        <StreamGeometry x:Key="IconFitWidth">M4,11H20V13H4Z M7,7.5L2.5,12L7,16.5Z M17,7.5L21.5,12L17,16.5Z</StreamGeometry>
+        <StreamGeometry x:Key="IconFitPage">M6,3H18V21H6Z M8,5V19H16V5Z</StreamGeometry>
+        <StreamGeometry x:Key="IconRotate">M13,4.07V1L8.45,5.55L13,10V6.09C15.84,6.57 18,9.03 18,12C18,14.97 15.84,17.43 13,17.91V19.93C16.95,19.44 20,16.08 20,12C20,7.92 16.95,4.56 13,4.07M7.1,18.32C8.26,19.22 9.61,19.76 11,19.93V17.9C10.13,17.75 9.29,17.41 8.54,16.87L7.1,18.32M6.09,13H4.07C4.24,14.39 4.79,15.73 5.69,16.89L7.1,15.47C6.58,14.72 6.23,13.88 6.09,13M7.11,8.53L5.7,7.11C4.8,8.27 4.24,9.61 4.07,11H6.09C6.23,10.13 6.58,9.28 7.11,8.53Z</StreamGeometry>
         <StreamGeometry x:Key="IconSignature">M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z</StreamGeometry>
         <StreamGeometry x:Key="IconClose">M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12Z</StreamGeometry>
     </UserControl.Resources>
@@ -87,6 +90,59 @@
         </Style>
         <Style Selector="MenuFlyoutPresenter.modern Separator">
             <Setter Property="Margin" Value="10,5" />
+            <Setter Property="Background" Value="{DynamicResource HairlineBrush}" />
+        </Style>
+        <!-- Bottom sheet menu (phones) -->
+        <Style Selector="Button.tile">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="2,8" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.tileIcon">
+            <Setter Property="Width" Value="52" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="CornerRadius" Value="26" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+        </Style>
+        <Style Selector="Border.tileIcon PathIcon">
+            <Setter Property="Width" Value="21" />
+            <Setter Property="Height" Value="21" />
+        </Style>
+        <Style Selector="Button.chip">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.chip PathIcon">
+            <Setter Property="Width" Value="19" />
+            <Setter Property="Height" Value="19" />
+        </Style>
+        <Style Selector="Button.row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.row PathIcon">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+        </Style>
+        <Style Selector="Border.sheetLine">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Margin" Value="12,6" />
             <Setter Property="Background" Value="{DynamicResource HairlineBrush}" />
         </Style>
         <!-- Things floating above the document -->
@@ -159,9 +215,9 @@
                     <Button Classes="tool" Command="{Binding ToggleFindCommand}" IsVisible="{Binding HasDocument}" AutomationProperties.Name="Suchen" ToolTip.Tip="Suchen (Strg+F)">
                         <PathIcon Data="{StaticResource IconSearch}" />
                     </Button>
-                    <Button Classes="tool" AutomationProperties.Name="Menü" ToolTip.Tip="Menü">
+                    <Button x:Name="MenuButton" Classes="tool" AutomationProperties.Name="Menü" ToolTip.Tip="Menü" Click="OnMenuClick">
                         <PathIcon Data="{StaticResource IconMore}" />
-                        <Button.Flyout>
+                        <FlyoutBase.AttachedFlyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="modern">
                                 <MenuItem Header="Öffnen …" Click="OnOpenClick">
                                     <MenuItem.Icon><PathIcon Data="{StaticResource IconOpen}" /></MenuItem.Icon>
@@ -215,7 +271,7 @@
                                     <MenuItem.Icon><PathIcon Data="{StaticResource IconExit}" /></MenuItem.Icon>
                                 </MenuItem>
                             </MenuFlyout>
-                        </Button.Flyout>
+                        </FlyoutBase.AttachedFlyout>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -318,7 +374,7 @@
                         <TextBlock Text="Dokumentenbetrachter" FontSize="21" FontWeight="SemiBold"
                                    HorizontalAlignment="Center" Margin="0,6,0,0" />
                         <TextBlock Classes="subtle" TextWrapping="Wrap" TextAlignment="Center"
-                                   Text="PDF-Dokumente ansehen, durchsuchen, ausfüllen, drucken und teilen." />
+                                   Text="PDF- und Word-Dokumente ansehen und durchsuchen, PDF-Formulare ausfüllen, drucken und teilen." />
                         <Button Classes="accent" Content="Dokument öffnen" Click="OnOpenClick"
                                 HorizontalAlignment="Center" Margin="0,12,0,0" Padding="22,10" CornerRadius="10" />
                     </StackPanel>
@@ -362,9 +418,9 @@
                             <TextBlock Classes="subtle" HorizontalAlignment="Center"
                                        Text="{Binding AppVersion, StringFormat='Version {0}'}" />
                             <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"
-                                       Text="Ein schlanker PDF-Betrachter für Windows und Android: Dokumente ansehen und durchsuchen, Text markieren und kopieren, Formulare ausfüllen, drucken und teilen." />
+                                       Text="Ein schlanker Betrachter für PDF- und Word-Dokumente (DOCX) auf Windows und Android: ansehen und durchsuchen, Text markieren und kopieren, PDF-Formulare ausfüllen, Signaturen prüfen, drucken und teilen." />
                             <TextBlock Classes="subtle" TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Margin="0,10,0,0"
-                                       Text="Nach dem Vorbild des GNOME-Dokumentenbetrachters (Evince). Gebaut mit Avalonia UI (MIT-Lizenz), PDFium (BSD-3-Clause / Apache-2.0) und iText (AGPL-3.0) für die Signaturprüfung." />
+                                       Text="Nach dem Vorbild des GNOME-Dokumentenbetrachters (Evince). Gebaut mit Avalonia UI (MIT-Lizenz), PDFium (BSD-3-Clause / Apache-2.0) und SkiaSharp (MIT-Lizenz)." />
                             <TextBlock Classes="subtle" TextWrapping="Wrap" TextAlignment="Center" FontSize="12"
                                        Text="{Binding RuntimeInfo}" />
                             <Button Content="Schließen" Classes="accent" CornerRadius="10" Padding="22,8"
@@ -524,5 +580,112 @@
             </Border>
             </Grid>
         </SplitView>
+
+        <!-- The menu on phones: a sheet sliding up from the bottom edge, as usual there -->
+        <Panel x:Name="MenuSheet" Grid.RowSpan="3" IsVisible="False">
+            <Border Background="#73000000" PointerPressed="OnSheetScrimPressed" />
+            <Border x:Name="SheetCard" VerticalAlignment="Bottom" MaxWidth="560" Padding="8,8,8,14"
+                    Background="{DynamicResource SurfaceBrush}" CornerRadius="24,24,0,0"
+                    BoxShadow="0 -4 24 0 #40000000" RenderTransform="translateY(0px)">
+                <Border.Transitions>
+                    <Transitions>
+                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                    </Transitions>
+                </Border.Transitions>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Border Width="36" Height="4" CornerRadius="2" Background="{DynamicResource SubtleTextBrush}" Opacity="0.4"
+                            HorizontalAlignment="Center" Margin="0,2,0,12" />
+
+                    <!-- What one does with a document as a whole -->
+                    <UniformGrid Rows="1" Margin="0,0,0,6">
+                        <Button Classes="tile" Click="OnOpenClick">
+                            <StackPanel Spacing="6">
+                                <Border Classes="tileIcon"><PathIcon Data="{StaticResource IconOpen}" /></Border>
+                                <TextBlock Text="Öffnen" FontSize="12" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tile" IsEnabled="{Binding HasDocument}" Click="OnSaveAsClick">
+                            <StackPanel Spacing="6">
+                                <Border Classes="tileIcon"><PathIcon Data="{StaticResource IconSave}" /></Border>
+                                <TextBlock Text="Speichern" FontSize="12" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tile" IsEnabled="{Binding HasDocument}" Click="OnShareClick" IsVisible="{Binding CanShare}">
+                            <StackPanel Spacing="6">
+                                <Border Classes="tileIcon"><PathIcon Data="{StaticResource IconShare}" /></Border>
+                                <TextBlock Text="Teilen" FontSize="12" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tile" IsEnabled="{Binding HasDocument}" Click="OnPrintClick" IsVisible="{Binding CanPrint}">
+                            <StackPanel Spacing="6">
+                                <Border Classes="tileIcon"><PathIcon Data="{StaticResource IconPrint}" /></Border>
+                                <TextBlock Text="Drucken" FontSize="12" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+
+                    <Border Classes="sheetLine" />
+                    <TextBlock Classes="subtle" Text="Ansicht" FontSize="12" Margin="14,2,0,6" />
+                    <UniformGrid Rows="1" Margin="6,0,6,8" IsEnabled="{Binding HasDocument}">
+                        <Button Classes="chip" Command="{Binding FitWidthCommand}" ToolTip.Tip="Seitenbreite einpassen" AutomationProperties.Name="Seitenbreite einpassen">
+                            <PathIcon Data="{StaticResource IconFitWidth}" />
+                        </Button>
+                        <Button Classes="chip" Command="{Binding FitPageCommand}" ToolTip.Tip="Ganze Seite einpassen" AutomationProperties.Name="Ganze Seite einpassen">
+                            <PathIcon Data="{StaticResource IconFitPage}" />
+                        </Button>
+                        <Button Classes="chip" Command="{Binding ZoomOriginalCommand}" ToolTip.Tip="Originalgröße (100 %)" AutomationProperties.Name="Originalgröße (100 %)">
+                            <TextBlock Text="1:1" FontWeight="SemiBold" FontSize="14" />
+                        </Button>
+                        <Button Classes="chip" Command="{Binding RotateLeftCommand}" ToolTip.Tip="Nach links drehen" AutomationProperties.Name="Nach links drehen">
+                            <PathIcon Data="{StaticResource IconRotate}" />
+                        </Button>
+                        <Button Classes="chip" Command="{Binding RotateRightCommand}" ToolTip.Tip="Nach rechts drehen" AutomationProperties.Name="Nach rechts drehen">
+                            <PathIcon Data="{StaticResource IconRotate}" RenderTransform="scaleX(-1)" />
+                        </Button>
+                    </UniformGrid>
+
+                    <Border Classes="sheetLine" />
+                    <Button Classes="row" IsEnabled="{Binding HasDocument}" Click="OnSelectAllClick">
+                        <StackPanel Orientation="Horizontal" Spacing="18">
+                            <PathIcon Data="{StaticResource IconSelectAll}" />
+                            <TextBlock Text="Alles markieren" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="row" IsEnabled="{Binding HasDocument}" Command="{Binding ShowPropertiesCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="18">
+                            <PathIcon Data="{StaticResource IconProperties}" />
+                            <TextBlock Text="Eigenschaften" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="row" IsVisible="{Binding HasSignatures}" Command="{Binding ShowSignaturesCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="18">
+                            <PathIcon Data="{StaticResource IconSignature}" />
+                            <TextBlock Text="Signaturen" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="row" IsEnabled="{Binding HasDocument}" Click="OnCloseDocumentClick">
+                        <StackPanel Orientation="Horizontal" Spacing="18">
+                            <PathIcon Data="{StaticResource IconClose}" />
+                            <TextBlock Text="Dokument schließen" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Border Classes="sheetLine" />
+                    <Button Classes="row" Command="{Binding ShowPdfDefaultCommand}" IsVisible="{Binding CanManagePdfDefault}">
+                        <StackPanel Orientation="Horizontal" Spacing="18">
+                            <PathIcon Data="{StaticResource IconStar}" />
+                            <TextBlock Text="Als Standard-App für PDF" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="row" Command="{Binding ShowAboutCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="18">
+                            <PathIcon Data="{StaticResource IconInfo}" />
+                            <TextBlock Text="Info" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Panel>
     </Grid>
 </UserControl>

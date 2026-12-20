@@ -1,6 +1,6 @@
 # Dokumentenbetrachter
 
-Ein schlanker PDF-Betrachter für **Windows** und **Android**, gebaut mit .NET 10 und
+Ein schlanker Betrachter für PDF- und Word-Dokumente (DOCX) für **Windows** und **Android**, gebaut mit .NET 10 und
 [Avalonia UI](https://avaloniaui.net/).
 
 ## Über das Projekt
@@ -12,8 +12,9 @@ Neuimplementierung nach dem Aufbau von Evince (Dokumentschicht, Seitenansicht, O
 kein Port des Quelltexts: Die Oberfläche ist in Avalonia geschrieben, das Rendern übernimmt
 [PDFium](https://pdfium.googlesource.com/pdfium/), die PDF-Bibliothek aus Chromium.
 
-Derzeit werden PDF-Dateien unterstützt. Die Dokumentschicht ist so angelegt, dass weitere
-Formate als eigenes Backend ergänzt werden können.
+Unterstützt werden PDF-Dateien und Word-Dokumente (.docx). Word-Dateien werden nicht nach PDF
+umgewandelt, sondern von einem eigenen Backend direkt gelesen, umbrochen und gezeichnet. Die
+Dokumentschicht ist so angelegt, dass weitere Formate als eigenes Backend ergänzt werden können.
 
 ## Funktionen
 
@@ -31,6 +32,9 @@ Formate als eigenes Backend ergänzt werden können.
   (grün gültig, orange unverändert, aber Unterzeichner nicht bestätigt, rot ungültig). Ein Klick darauf öffnet
   am rechten Rand die Einzelheiten je Signatur –
   Inhalt unverändert oder nicht, Unterzeichner, Zeitpunkt, Aussteller, Vertrauen in das Zertifikat
+- Word-Dokumente (.docx) ansehen: Absätze und Formatvorlagen, Listen, Tabellen, Bilder, Links,
+  Inhaltsverzeichnis aus den Überschriften; Suche, Text markieren und Drucken wie bei PDF
+- Menü passend zum Gerät: auf dem Handy als Blatt vom unteren Rand, am PC als Liste
 - Helles und dunkles Design nach Systemeinstellung
 
 ## Installieren
@@ -49,7 +53,7 @@ Fertige Pakete stehen unter **Releases**:
 
 | Aktion | Windows | Android |
 | --- | --- | --- |
-| Öffnen | Menü ⋮ oder Strg+O | Menü ⋮ oder „Öffnen mit“ |
+| Öffnen (PDF, DOCX) | Menü ⋮ oder Strg+O | Menü ⋮ oder „Öffnen mit“ |
 | Zoomen | Strg+Mausrad, Strg+Plus/Minus | Zwei-Finger-Zoom |
 | Suchen | Strg+F | Lupe |
 | Text markieren | Ziehen, Doppelklick, Strg+A | Langer Druck, Anfasser ziehen |
@@ -80,7 +84,7 @@ Die Versionsnummer steht in `Directory.Build.props`.
 
 | Projekt | Inhalt |
 | --- | --- |
-| `Dokumentenbetrachter` | Gemeinsamer Code: Dokumentschicht (`Documents`, PDF-Backend auf PDFium), Seitenansicht (`Controls/DocumentView`), Oberfläche |
+| `Dokumentenbetrachter` | Gemeinsamer Code: Dokumentschicht (`Documents`: PDF-Backend auf PDFium, eigenes DOCX-Backend), Seitenansicht (`Controls/DocumentView`), Oberfläche |
 | `Dokumentenbetrachter.Desktop` | Start für Windows (auch Linux/macOS, dort ohne Drucken/Teilen), Windows-Druckdialog |
 | `Dokumentenbetrachter.Android` | Start für Android, Druckdienst, Teilen, „Öffnen mit“ |
 
@@ -88,7 +92,11 @@ Weitere Dateiformate lassen sich als Backend über `IDocument` und `DocumentFact
 
 ## Bekannte Grenzen
 
-- Nur PDF; keine Anmerkungen, keine Doppelseitenansicht
+- Keine Anmerkungen, keine Doppelseitenansicht
+- Word: nur .docx (kein altes .doc), nur ansehen. Der Umbruch ist ein eigener und kann von Word abweichen
+  (Zeilen- und Seitenwechsel an anderer Stelle). Nicht dargestellt werden Kopf- und Fußzeilen, Fußnoten,
+  Kommentare, Formen/Diagramme, frei platzierte Bilder (sie stehen in der Zeile) und mehrspaltiger Satz.
+  Fehlt eine Schrift auf dem Gerät, wird eine ähnliche genommen
 - Windows druckt Seiten als Bild mit höchstens 300 dpi
 - Signaturen: Zertifikate werden gegen den Zertifikatspeicher des Geräts geprüft, ohne Internetabfrage –
   also keine Sperrprüfung (CRL/OCSP) und keine eigene Liste qualifizierter Vertrauensdienste (EU Trusted List).
@@ -99,6 +107,6 @@ Weitere Dateiformate lassen sich als Backend über `IDocument` und `DocumentFact
 
 - Avalonia UI – MIT-Lizenz
 - PDFium (Binärpakete von [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) – BSD-3-Clause / Apache-2.0
-- [iText](https://itextpdf.com/) (Signaturprüfung) – AGPL-3.0 oder kommerzielle Lizenz. Wer die App
-  weitergibt, muss dafür entweder den gesamten Quelltext unter der AGPL anbieten oder eine iText-Lizenz haben
+- SkiaSharp (zeichnet die Word-Seiten) – MIT-Lizenz
+- System.Security.Cryptography.Pkcs aus .NET (Signaturprüfung) – MIT-Lizenz
 - CommunityToolkit.Mvvm – MIT-Lizenz
